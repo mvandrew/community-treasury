@@ -5,14 +5,12 @@
 SAIL = ./vendor/bin/sail
 VITE_PORT ?= 5173
 
-# ── Docker image (production, GHCR) — эталон: .github/workflows/docker-release.yml ──
-# Единый источник реестра/владельца — корневой .env (DRY с корневым Makefile).
-# -include молчит, если файла нет, поэтому Makefile работает и standalone.
--include ../../.env
-
+# ── Docker image (production, GHCR) ──
+# Параметры реестра/владельца перебиваются через env или переменной make.
+# IMAGE_NAME совпадает с именем GitHub-репозитория (github.com/mvandrew/community-treasury).
 DOCKER_REGISTRY ?= ghcr.io
 DOCKER_USER     ?= mvandrew
-IMAGE_NAME      ?= msav-sites/backend
+IMAGE_NAME      ?= community-treasury
 IMAGE           := $(DOCKER_REGISTRY)/$(DOCKER_USER)/$(IMAGE_NAME)
 
 # linux/amd64 — как в CI (single-platform). На arm64-хосте собирается через эмуляцию
@@ -51,7 +49,7 @@ help: ## Show this help
 	@echo "  make logs            Show logs (follow mode)"
 	@echo "  make logs-app        Show Laravel app logs only"
 	@echo "  make shell           Open bash in Laravel container"
-	@echo "  make shell-mysql     Open MySQL CLI"
+	@echo "  make shell-mysql     Open MariaDB CLI"
 	@echo "  make shell-redis     Open Redis CLI"
 	@echo ""
 	@echo "Artisan Commands:"
@@ -59,27 +57,12 @@ help: ## Show this help
 	@echo "  make tinker          Open Laravel Tinker"
 	@echo "  make routes          List all routes"
 	@echo "  make wayfinder       Generate Wayfinder TypeScript routes"
-	@echo "  make docs            Analyze + export API docs"
-	@echo "  make docs-analyze    Check API docs for errors"
-	@echo "  make docs-export     Export OpenAPI spec to api.json"
 	@echo ""
 	@echo "Database:"
 	@echo "  make migrate         Run migrations"
 	@echo "  make migrate-fresh   Fresh migrations with seed"
 	@echo "  make rollback        Rollback last migration"
 	@echo "  make seed            Run database seeders"
-	@echo ""
-	@echo "Database Backup / Restore (dev):"
-	@echo "  make db-backup        Dump dev DB to backups/db/dev/ + rotate"
-	@echo "  make db-restore file= Restore dev DB from a dump"
-	@echo "  make db-refresh       Load latest prod dump into dev (full mirror + prod files)"
-	@echo "  make db-refresh file= Load a specific prod dump into dev"
-	@echo "  make db-refresh-safe  Same as db-refresh but scrub PII + Bitrix24 webhook"
-	@echo ""
-	@echo "Storage Backup / Restore (dev, attached files):"
-	@echo "  make storage-backup        Snapshot dev storage to backups/storage/dev/ + rotate"
-	@echo "  make storage-backup-list   List dev storage tarballs with sizes"
-	@echo "  make storage-restore file= Restore dev storage from a tarball (file=latest for newest)"
 	@echo ""
 	@echo "Docker Image (GHCR, prod):"
 	@echo "  make docker-login    Login to GHCR (needs GHCR_PAT env var)"
@@ -89,8 +72,8 @@ help: ## Show this help
 	@echo "                       Optional: VERSION=1.2.3, PLATFORM=linux/arm64"
 	@echo ""
 	@echo "Queue Management:"
-	@echo "  make queue-work q=.. Start worker for specific queue"
-	@echo "  make queue-work-all  Start worker for all queues"
+	@echo "  make queue-work q=.. Start worker for specific queue (default: default)"
+	@echo "  make queue-work-all  Start worker for default queue"
 	@echo "  make queue-status    Show pending jobs count"
 	@echo "  make queue-failed    List failed jobs"
 	@echo "  make queue-retry id= Retry specific failed job"
@@ -98,9 +81,12 @@ help: ## Show this help
 	@echo "  make queue-flush     Delete all failed jobs"
 	@echo ""
 	@echo "Testing & Quality:"
-	@echo "  make test            Run PHPUnit tests"
+	@echo "  make test            Run PHPUnit/Pest tests"
 	@echo "  make test-filter f=. Run specific test"
 	@echo "  make pint            Run Laravel Pint (code style)"
+	@echo "  make stan            Run PHPStan (static analysis, level 7)"
+	@echo "  make types           Run TypeScript type check (tsc --noEmit)"
+	@echo "  make ci-check        Full check: pint --test + stan + types + test"
 	@echo ""
 	@echo "Composer:"
 	@echo "  make composer args=. Run composer command"
@@ -196,19 +182,6 @@ routes: ## List all registered routes
 wayfinder: ## Generate Wayfinder TypeScript definitions with form support
 	$(SAIL) artisan wayfinder:generate --with-form
 
-.PHONY: docs
-docs: ## Analyze API docs for errors and export OpenAPI spec
-	$(SAIL) artisan scramble:analyze
-	$(SAIL) artisan scramble:export
-
-.PHONY: docs-analyze
-docs-analyze: ## Check API documentation for errors
-	$(SAIL) artisan scramble:analyze
-
-.PHONY: docs-export
-docs-export: ## Export OpenAPI specification to api.json
-	$(SAIL) artisan scramble:export
-
 # ═══════════════════════════════════════════════════════════════════════════════
 # Database
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -234,16 +207,16 @@ seed: ## Run database seeders
 # ═══════════════════════════════════════════════════════════════════════════════
 
 .PHONY: queue-work
-queue-work: ## Start queue worker (usage: make queue-work q="integrations")
-	$(SAIL) artisan queue:work --queue=$(q)
+queue-work: ## Start queue worker (usage: make queue-work q="default")
+	$(SAIL) artisan queue:work --queue=$(or $(q),default)
 
 .PHONY: queue-work-all
-queue-work-all: ## Start worker for all queues (default + integrations)
-	$(SAIL) artisan queue:work --queue=default,integrations
+queue-work-all: ## Start worker for the default queue
+	$(SAIL) artisan queue:work --queue=default
 
 .PHONY: queue-status
-queue-status: ## Show pending jobs count by queue
-	$(SAIL) artisan queue:monitor default,integrations
+queue-status: ## Show pending jobs count on the default queue
+	$(SAIL) artisan queue:monitor default
 
 .PHONY: queue-failed
 queue-failed: ## List all failed jobs
@@ -276,6 +249,22 @@ test-filter: ## Run specific test (usage: make test-filter f="testName")
 .PHONY: pint
 pint: ## Run Laravel Pint code style fixer
 	$(SAIL) exec laravel.test ./vendor/bin/pint --dirty
+
+.PHONY: stan
+stan: ## Run PHPStan static analysis (level 7, larastan)
+	$(SAIL) php vendor/bin/phpstan analyse --memory-limit=512M
+
+.PHONY: types
+types: ## Run TypeScript type check (tsc --noEmit)
+	$(SAIL) npm run types:check
+
+.PHONY: ci-check
+ci-check: ## Full check: pint --test + stan + types + test (composer ci:check equivalent)
+	$(SAIL) exec laravel.test ./vendor/bin/pint --parallel --test
+	$(SAIL) npm run lint:check
+	$(SAIL) npm run format:check
+	$(SAIL) npm run types:check
+	$(SAIL) artisan test
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Composer
@@ -362,10 +351,10 @@ ncu-update: ## Update packages + install (container+host) + verify
 .PHONY: ncu-verify
 ncu-verify: ## Verify after update: tsc + eslint + vite build
 	@echo "=== TypeScript: tsc --noEmit ==="
-	$(SAIL) npm run types
+	$(SAIL) npm run types:check
 	@echo ""
-	@echo "=== ESLint ==="
-	$(SAIL) npm run lint
+	@echo "=== ESLint (check only) ==="
+	$(SAIL) npm run lint:check
 	@echo ""
 	@echo "=== Vite build ==="
 	$(SAIL) npm run build
@@ -400,71 +389,7 @@ clean-all: ## Stop containers AND remove node_modules volume
 	$(SAIL) down -v
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# Database Backup / Restore (dev)
-# ═══════════════════════════════════════════════════════════════════════════════
-
-.PHONY: db-backup
-db-backup: ## Dump dev DB to backups/db/dev/ and rotate
-	bash ../../scripts/db/backup.sh --env dev
-
-.PHONY: db-restore
-db-restore: ## Restore dev DB from a dump (usage: make db-restore file=path or file=latest)
-	@if [ -z "$(file)" ]; then \
-		echo "Usage: make db-restore file=path/to/dump.sql.gz"; \
-		echo "  Restores the DEV database from a gzip dump (DESTRUCTIVE)."; \
-		echo "  Use the newest dump in backups/db/dev/ with: make db-restore file=latest"; \
-		exit 1; \
-	fi
-	@if [ "$(file)" = "latest" ]; then \
-		bash ../../scripts/db/restore.sh --env dev; \
-	else \
-		bash ../../scripts/db/restore.sh --env dev --file "$(file)"; \
-	fi
-
-.PHONY: db-refresh
-db-refresh: ## Load a prod dump into dev as a FULL MIRROR (usage: make db-refresh [file=path])
-	@if [ -z "$(file)" ]; then \
-		bash ../../scripts/db/refresh-dev.sh; \
-	else \
-		bash ../../scripts/db/refresh-dev.sh --file "$(file)"; \
-	fi
-
-.PHONY: db-refresh-safe
-db-refresh-safe: ## Load a prod dump into dev and scrub leads + Bitrix24 webhook (usage: make db-refresh-safe [file=path])
-	@if [ -z "$(file)" ]; then \
-		bash ../../scripts/db/refresh-dev.sh --sanitize; \
-	else \
-		bash ../../scripts/db/refresh-dev.sh --file "$(file)" --sanitize; \
-	fi
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# Storage Backup / Restore (dev) — attached files in app/backend/storage/app
-# ═══════════════════════════════════════════════════════════════════════════════
-
-.PHONY: storage-backup
-storage-backup: ## Snapshot dev storage to backups/storage/dev/ and rotate
-	bash ../../scripts/db/backup-storage.sh --env dev
-
-.PHONY: storage-backup-list
-storage-backup-list: ## List dev storage tarballs with sizes
-	@ls -lh ../../backups/storage/dev/*.tar.gz 2>/dev/null || echo "  (no tarballs yet)"
-
-.PHONY: storage-restore
-storage-restore: ## Restore dev storage from a tarball (usage: make storage-restore file=path or file=latest)
-	@if [ -z "$(file)" ]; then \
-		echo "Usage: make storage-restore file=path/to/storage.tar.gz"; \
-		echo "  Restores the DEV storage tree from a tarball (DESTRUCTIVE)."; \
-		echo "  Use the newest tarball in backups/storage/dev/ with: make storage-restore file=latest"; \
-		exit 1; \
-	fi
-	@if [ "$(file)" = "latest" ]; then \
-		bash ../../scripts/db/restore-storage.sh --env dev; \
-	else \
-		bash ../../scripts/db/restore-storage.sh --env dev --file "$(file)"; \
-	fi
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# Docker Image (production, GHCR) — паритет с .github/workflows/docker-release.yml
+# Docker Image (production, GHCR)
 # ═══════════════════════════════════════════════════════════════════════════════
 
 .PHONY: docker-login docker-build docker-push docker-release
@@ -473,13 +398,14 @@ docker-login: ## Login to GHCR (usage: GHCR_PAT=<token> make docker-login)
 	@[ -n "$$GHCR_PAT" ] || { echo "Error: GHCR_PAT is not set. Usage: GHCR_PAT=<token> make docker-login"; exit 1; }
 	@echo "$$GHCR_PAT" | docker login $(DOCKER_REGISTRY) -u $(DOCKER_USER) --password-stdin
 
-docker-build: ## Build prod image locally like CI (buildx --load, linux/amd64)
+docker-build: ## Build prod image locally like CI (buildx --load, linux/amd64). Requires ./Dockerfile.
 	@[ -n "$(GIT_SHA)" ] || { echo "Error: cannot resolve git short SHA"; exit 1; }
+	@[ -f Dockerfile ] || { echo "Error: Dockerfile not found. Создайте production Dockerfile перед сборкой образа."; exit 1; }
 	docker buildx build --platform $(PLATFORM) --file Dockerfile \
 		--tag $(IMAGE):latest --tag $(IMAGE):$(SHA_TAG) \
 		$(if $(VERSION),--tag $(IMAGE):$(VERSION),) \
 		--label org.opencontainers.image.revision=$(GIT_REF) \
-		--label org.opencontainers.image.source=https://github.com/$(DOCKER_USER)/msav-sites \
+		--label org.opencontainers.image.source=https://github.com/$(DOCKER_USER)/community-treasury \
 		--load .
 
 docker-push: ## Push built tags to GHCR (run docker-login first)
@@ -488,11 +414,12 @@ docker-push: ## Push built tags to GHCR (run docker-login first)
 	docker push $(IMAGE):$(SHA_TAG)
 	$(if $(VERSION),docker push $(IMAGE):$(VERSION),@true)
 
-docker-release: ## Build + push in one buildx step — exact CI equivalent (run docker-login first)
+docker-release: ## Build + push in one buildx step — exact CI equivalent (run docker-login first). Requires ./Dockerfile.
 	@[ -n "$(GIT_SHA)" ] || { echo "Error: cannot resolve git short SHA"; exit 1; }
+	@[ -f Dockerfile ] || { echo "Error: Dockerfile not found. Создайте production Dockerfile перед публикацией образа."; exit 1; }
 	docker buildx build --platform $(PLATFORM) --file Dockerfile \
 		--tag $(IMAGE):latest --tag $(IMAGE):$(SHA_TAG) \
 		$(if $(VERSION),--tag $(IMAGE):$(VERSION),) \
 		--label org.opencontainers.image.revision=$(GIT_REF) \
-		--label org.opencontainers.image.source=https://github.com/$(DOCKER_USER)/msav-sites \
+		--label org.opencontainers.image.source=https://github.com/$(DOCKER_USER)/community-treasury \
 		--push .
