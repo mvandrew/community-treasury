@@ -291,9 +291,13 @@ npm: ## Run npm command (usage: make npm args="install package")
 	$(SAIL) npm $(args)
 
 .PHONY: npm-install
-npm-install: ## Install npm dependencies
+npm-install: ## Install npm dependencies (container + host for IDE)
 	@$(SAIL) root-shell -c 'chown sail:sail /var/www/html/node_modules 2>/dev/null' || true
+	@echo "=== Installing in container (Linux binaries, named volume) ==="
 	$(SAIL) npm install
+	@echo ""
+	@echo "=== Installing on host (macOS/Windows binaries for IDE/LSP) ==="
+	npm install
 
 .PHONY: dev
 dev: ## Start Vite development server
@@ -366,16 +370,24 @@ ncu-verify: ## Verify after update: tsc + eslint + vite build
 # ═══════════════════════════════════════════════════════════════════════════════
 
 .PHONY: install
-install: ## Full install (composer + npm dependencies)
+install: ## Full install (composer + npm dependencies, container + host)
 	$(SAIL) composer install
 	@$(SAIL) root-shell -c 'chown sail:sail /var/www/html/node_modules 2>/dev/null' || true
+	@echo "=== Installing npm in container (Linux binaries, named volume) ==="
 	$(SAIL) npm install
+	@echo ""
+	@echo "=== Installing npm on host (macOS/Windows binaries for IDE/LSP) ==="
+	npm install
 
 .PHONY: fresh
 fresh: ## Fresh install with migrations and seed
 	$(SAIL) composer install
 	@$(SAIL) root-shell -c 'chown sail:sail /var/www/html/node_modules 2>/dev/null' || true
+	@echo "=== Installing npm in container (Linux binaries, named volume) ==="
 	$(SAIL) npm install
+	@echo ""
+	@echo "=== Installing npm on host (macOS/Windows binaries for IDE/LSP) ==="
+	npm install
 	$(SAIL) artisan wayfinder:generate --with-form
 	$(SAIL) artisan migrate:fresh --seed
 	$(SAIL) npm run build
