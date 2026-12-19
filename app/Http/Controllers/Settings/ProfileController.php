@@ -49,7 +49,7 @@ class ProfileController extends Controller
             return to_route('login');
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Профиль обновлён.']);
 
         return to_route('profile.edit');
     }

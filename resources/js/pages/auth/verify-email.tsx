@@ -3,18 +3,20 @@ import { Form, Head } from '@inertiajs/react';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { actions } from '@/lib/interface-labels';
 import { logout } from '@/routes';
 import { send } from '@/routes/verification';
+
+const title = 'Подтверждение электронной почты';
 
 export default function VerifyEmail({ status }: { status?: string }) {
     return (
         <>
-            <Head title="Email verification" />
+            <Head title={title} />
 
             {status === 'verification-link-sent' && (
                 <div className="mb-4 text-center text-sm font-medium text-green-600">
-                    A new verification link has been sent to the email address
-                    you provided during registration.
+                    Новая ссылка для подтверждения отправлена на вашу почту.
                 </div>
             )}
 
@@ -23,14 +25,14 @@ export default function VerifyEmail({ status }: { status?: string }) {
                     <>
                         <Button disabled={processing} variant="secondary">
                             {processing && <Spinner />}
-                            Resend verification email
+                            {actions.resendVerification}
                         </Button>
 
                         <TextLink
                             href={logout()}
                             className="mx-auto block text-sm"
                         >
-                            Log out
+                            {actions.signOut}
                         </TextLink>
                     </>
                 )}
@@ -40,7 +42,6 @@ export default function VerifyEmail({ status }: { status?: string }) {
 }
 
 VerifyEmail.layout = {
-    title: 'Email verification',
-    description:
-        'Please verify your email address by clicking on the link we just emailed to you.',
+    title,
+    description: 'Подтвердите адрес электронной почты по ссылке из письма.',
 };

@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { actions, pageTitles } from '@/lib/interface-labels';
 import { create, edit } from '@/routes/access/groups';
 
 type GroupSummary = {
@@ -13,12 +14,14 @@ type GroupSummary = {
 export default function GroupIndex({ groups }: { groups: GroupSummary[] }) {
     return (
         <div className="mx-auto w-full max-w-4xl space-y-6 p-4 sm:p-8">
-            <Head title="Группы пользователей" />
+            <Head title={pageTitles.userGroups} />
 
             <div className="flex flex-wrap items-center justify-between gap-4">
-                <h1 className="text-2xl font-semibold">Группы пользователей</h1>
+                <h1 className="text-2xl font-semibold">
+                    {pageTitles.userGroups}
+                </h1>
                 <Button asChild>
-                    <Link href={create()}>Создать группу</Link>
+                    <Link href={create()}>{actions.createGroup}</Link>
                 </Button>
             </div>
 

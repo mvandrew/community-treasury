@@ -44,7 +44,7 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
 
             setQrCodeSvg(svg);
         } catch {
-            setErrors((prev) => [...prev, 'Failed to fetch QR code']);
+            setErrors((prev) => [...prev, 'Не удалось получить QR-код.']);
             setQrCodeSvg(null);
         }
     }, [submit]);
@@ -57,7 +57,10 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
 
             setManualSetupKey(key);
         } catch {
-            setErrors((prev) => [...prev, 'Failed to fetch a setup key']);
+            setErrors((prev) => [
+                ...prev,
+                'Не удалось получить ключ настройки.',
+            ]);
             setManualSetupKey(null);
         }
     }, [submit]);

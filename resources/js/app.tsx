@@ -6,10 +6,13 @@ import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const appName =
+    typeof document === 'undefined'
+        ? ''
+        : document.documentElement.dataset.appName;
 
 createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
+    title: (title) => [title, appName].filter(Boolean).join(' — '),
     layout: (name) => {
         switch (true) {
             case name === 'welcome':

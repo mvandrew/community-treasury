@@ -15,7 +15,7 @@ class RestrictTwoFactorRecovery
 
         if ($request->routeIs('two-factor.login.store') && $request->has('recovery_code')) {
             throw ValidationException::withMessages([
-                'code' => __('Enter the code from your authenticator application.'),
+                'code' => 'Введите код из приложения-аутентификатора.',
             ]);
         }
 

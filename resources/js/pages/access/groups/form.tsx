@@ -12,6 +12,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { actions } from '@/lib/interface-labels';
 import { index, store, update } from '@/routes/access/groups';
 
 type Sections = Record<string, { label: string; readOnly: boolean }>;
@@ -188,7 +189,7 @@ function GroupEditor({
 
             <div className="flex flex-wrap items-center gap-3">
                 <Button type="submit" disabled={form.processing}>
-                    {group ? 'Сохранить' : 'Создать группу'}
+                    {group ? actions.save : actions.createGroup}
                 </Button>
                 {form.recentlySuccessful && (
                     <p role="status" className="text-sm text-muted-foreground">

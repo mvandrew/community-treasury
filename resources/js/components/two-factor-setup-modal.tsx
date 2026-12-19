@@ -21,6 +21,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { OTP_MAX_LENGTH } from '@/hooks/use-two-factor-auth';
+import { actions, fieldLabels } from '@/lib/interface-labels';
 import { confirm } from '@/routes/two-factor';
 
 function GridScanIcon() {
@@ -104,7 +105,7 @@ function TwoFactorSetupStep({
                     <div className="relative flex w-full items-center justify-center">
                         <div className="absolute inset-0 top-1/2 h-px w-full bg-border" />
                         <span className="relative bg-card px-2 py-1">
-                            or, enter the code manually
+                            или введите ключ вручную
                         </span>
                     </div>
 
@@ -120,9 +121,12 @@ function TwoFactorSetupStep({
                                         type="text"
                                         readOnly
                                         value={manualSetupKey}
+                                        aria-label="Ключ настройки"
                                         className="h-full w-full bg-background p-3 text-foreground outline-none"
                                     />
                                     <button
+                                        type="button"
+                                        aria-label="Скопировать ключ настройки"
                                         onClick={() => copy(manualSetupKey)}
                                         className="border-l border-border px-3 hover:bg-muted"
                                     >
@@ -177,6 +181,7 @@ function TwoFactorVerificationStep({
                             <InputOTP
                                 id="otp"
                                 name="code"
+                                aria-label={fieldLabels.authenticationCode}
                                 maxLength={OTP_MAX_LENGTH}
                                 onChange={setCode}
                                 disabled={processing}
@@ -210,7 +215,7 @@ function TwoFactorVerificationStep({
                                 onClick={onBack}
                                 disabled={processing}
                             >
-                                Back
+                                Назад
                             </Button>
                             <Button
                                 type="submit"
@@ -219,7 +224,7 @@ function TwoFactorVerificationStep({
                                     processing || code.length < OTP_MAX_LENGTH
                                 }
                             >
-                                Confirm
+                                Подтвердить
                             </Button>
                         </div>
                     </div>
@@ -262,27 +267,27 @@ export default function TwoFactorSetupModal({
     }>(() => {
         if (twoFactorEnabled) {
             return {
-                title: 'Two-factor authentication enabled',
+                title: 'Двухфакторная аутентификация включена',
                 description:
-                    'Two-factor authentication is now enabled. Scan the QR code or enter the setup key in your authenticator app.',
-                buttonText: 'Close',
+                    'Отсканируйте QR-код или введите ключ в приложении-аутентификаторе.',
+                buttonText: actions.close,
             };
         }
 
         if (showVerificationStep) {
             return {
-                title: 'Verify authentication code',
+                title: 'Проверка кода подтверждения',
                 description:
-                    'Enter the 6-digit code from your authenticator app',
-                buttonText: 'Continue',
+                    'Введите шестизначный код из приложения-аутентификатора.',
+                buttonText: actions.continue,
             };
         }
 
         return {
-            title: 'Enable two-factor authentication',
+            title: 'Подключение двухфакторной аутентификации',
             description:
-                'To finish enabling two-factor authentication, scan the QR code or enter the setup key in your authenticator app',
-            buttonText: 'Continue',
+                'Отсканируйте QR-код или введите ключ в приложении-аутентификаторе.',
+            buttonText: actions.continue,
         };
     }, [twoFactorEnabled, showVerificationStep]);
 

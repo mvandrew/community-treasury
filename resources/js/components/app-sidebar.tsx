@@ -12,13 +12,14 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { pageTitles } from '@/lib/interface-labels';
 import { index } from '@/routes/access/groups';
 import type { NavItem } from '@/types';
 
 export function AppSidebar() {
     const { auth } = usePage().props;
     const mainNavItems: NavItem[] = auth.access?.superadmin
-        ? [{ title: 'Группы пользователей', href: index(), icon: UsersRound }]
+        ? [{ title: pageTitles.userGroups, href: index(), icon: UsersRound }]
         : [];
 
     return (

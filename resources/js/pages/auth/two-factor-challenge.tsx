@@ -8,18 +8,18 @@ import {
     InputOTPSlot,
 } from '@/components/ui/input-otp';
 import { OTP_MAX_LENGTH } from '@/hooks/use-two-factor-auth';
+import { actions, fieldLabels, pageTitles } from '@/lib/interface-labels';
 import { store } from '@/routes/two-factor/login';
 
 export default function TwoFactorChallenge() {
     setLayoutProps({
-        title: 'Authentication code',
-        description:
-            'Enter the authentication code provided by your authenticator application.',
+        title: fieldLabels.authenticationCode,
+        description: 'Введите код из приложения-аутентификатора.',
     });
 
     return (
         <>
-            <Head title="Two-factor authentication" />
+            <Head title={pageTitles.twoFactor} />
 
             <Form
                 {...store.form()}
@@ -32,7 +32,7 @@ export default function TwoFactorChallenge() {
                         <div className="flex flex-col items-center gap-3 text-center">
                             <InputOTP
                                 name="code"
-                                aria-label="Authentication code"
+                                aria-label={fieldLabels.authenticationCode}
                                 maxLength={OTP_MAX_LENGTH}
                                 disabled={processing}
                                 pattern={REGEXP_ONLY_DIGITS}
@@ -58,7 +58,7 @@ export default function TwoFactorChallenge() {
                             className="w-full"
                             disabled={processing}
                         >
-                            Continue
+                            {actions.continue}
                         </Button>
                     </>
                 )}

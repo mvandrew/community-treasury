@@ -6,6 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { actions, fieldLabels } from '@/lib/interface-labels';
 import { store } from '@/routes/login';
 
 type Props = {
@@ -15,7 +16,7 @@ type Props = {
 export default function Login({ status }: Props) {
     return (
         <>
-            <Head title="Log in" />
+            <Head title={actions.signIn} />
 
             <Form
                 {...store.form()}
@@ -26,7 +27,9 @@ export default function Login({ status }: Props) {
                     <>
                         <div className="grid gap-6">
                             <div className="grid gap-2">
-                                <Label htmlFor="email">Email address</Label>
+                                <Label htmlFor="email">
+                                    {fieldLabels.email}
+                                </Label>
                                 <Input
                                     id="email"
                                     type="email"
@@ -49,7 +52,9 @@ export default function Login({ status }: Props) {
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="password">Password</Label>
+                                <Label htmlFor="password">
+                                    {fieldLabels.password}
+                                </Label>
                                 <PasswordInput
                                     id="password"
                                     name="password"
@@ -61,7 +66,6 @@ export default function Login({ status }: Props) {
                                             : undefined
                                     }
                                     autoComplete="current-password"
-                                    placeholder="Password"
                                 />
                                 <InputError
                                     id="login-password-error"
@@ -75,7 +79,7 @@ export default function Login({ status }: Props) {
                                     htmlFor="remember"
                                     className="min-h-11 cursor-pointer"
                                 >
-                                    Remember me
+                                    Запомнить меня
                                 </Label>
                             </div>
 
@@ -86,7 +90,7 @@ export default function Login({ status }: Props) {
                                 data-test="login-button"
                             >
                                 {processing && <Spinner />}
-                                Log in
+                                {actions.signIn}
                             </Button>
                         </div>
                     </>
@@ -103,6 +107,6 @@ export default function Login({ status }: Props) {
 }
 
 Login.layout = {
-    title: 'Log in to your account',
-    description: 'Enter your email and password below to log in',
+    title: 'Вход в учётную запись',
+    description: 'Введите электронную почту и пароль',
 };

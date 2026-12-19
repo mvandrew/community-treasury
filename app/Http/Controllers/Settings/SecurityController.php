@@ -66,7 +66,7 @@ class SecurityController extends Controller
         $access->revoke($user->id);
         $access->renewCurrent($request, $user);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Пароль обновлён.']);
 
         return back();
     }
