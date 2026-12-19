@@ -16,11 +16,11 @@ test('only the explicit seeder creates the first superadmin', function () {
 
     $password = Str::random(24);
     $this->artisan('db:seed', ['--class' => SuperadminSeeder::class])
-        ->expectsQuestion('Имя суперадминистратора', 'Председатель')
-        ->expectsQuestion('Адрес электронной почты', '  ADMIN@example.test ')
-        ->expectsQuestion('Пароль', $password)
-        ->expectsQuestion('Повторите пароль', $password)
-        ->expectsOutput('Первый суперадминистратор создан.')
+        ->expectsQuestion('Superadmin name', 'Председатель')
+        ->expectsQuestion('Email address', '  ADMIN@example.test ')
+        ->expectsQuestion('Password', $password)
+        ->expectsQuestion('Confirm password', $password)
+        ->expectsOutput('The first superadmin has been created.')
         ->assertSuccessful();
 
     $user = User::query()->sole();
@@ -39,7 +39,7 @@ test('an existing membership prevents initialization even if the account cannot 
     $user->forceFill(['is_enabled' => $enabled, 'password' => $hasPassword ? Str::random(24) : null])->save();
 
     $this->artisan('db:seed', ['--class' => SuperadminSeeder::class, '--no-interaction' => true])
-        ->expectsOutput('В системной группе уже есть участник.')
+        ->expectsOutput('The system group already has a member.')
         ->assertSuccessful();
 
     $this->assertDatabaseCount('users', 1);

@@ -10,25 +10,31 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Validator;
 use RuntimeException;
 
+/** Создаёт первого суперадминистратора через интерактивный запуск Artisan. */
 final class SuperadminSeeder extends Seeder
 {
     use PasswordValidationRules;
 
+    /** Запрашивает учётные данные и инициализирует доступ суперадминистратора. */
     public function run(SuperadminAccess $access): void
     {
-        $command = $this->command ?? throw new RuntimeException('Запустите SuperadminSeeder из Artisan.');
+        // Сидер требует консольный ввод и вывод Artisan.
+        $command = $this->command ?? throw new RuntimeException('SuperadminSeeder must be run from Artisan.');
 
+        // Участник системной группы исключает повторную инициализацию.
         if ($access->hasMembers()) {
-            $command->info('В системной группе уже есть участник.');
+            $command->info('The system group already has a member.');
 
             return;
         }
 
-        $name = trim((string) $command->ask('Имя суперадминистратора'));
-        $email = mb_strtolower(trim((string) $command->ask('Адрес электронной почты')));
-        $password = (string) $command->secret('Пароль', false);
-        $confirmation = (string) $command->secret('Повторите пароль', false);
+        // Получаем учётные данные и нормализуем имя и email.
+        $name = trim((string) $command->ask('Superadmin name'));
+        $email = mb_strtolower(trim((string) $command->ask('Email address')));
+        $password = (string) $command->secret('Password', false);
+        $confirmation = (string) $command->secret('Confirm password', false);
 
+        // Проверяем данные до создания записей.
         $validator = Validator::make(
             ['name' => $name, 'email' => $email, 'password' => $password, 'password_confirmation' => $confirmation],
             [
@@ -42,12 +48,13 @@ final class SuperadminSeeder extends Seeder
             throw new DomainException($validator->errors()->first());
         }
 
+        // Создаём пользователя и системную группу.
         try {
             $created = $access->initialize($name, $email, $password);
         } catch (QueryException) {
-            throw new RuntimeException('Не удалось создать суперадминистратора. Проверьте подключение и повторите запуск.');
+            throw new RuntimeException('Unable to create the superadmin. Check the database connection and try again.');
         }
 
-        $command->info($created ? 'Первый суперадминистратор создан.' : 'В системной группе уже есть участник.');
+        $command->info($created ? 'The first superadmin has been created.' : 'The system group already has a member.');
     }
 }
