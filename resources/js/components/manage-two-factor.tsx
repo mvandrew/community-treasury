@@ -2,7 +2,6 @@ import { Form } from '@inertiajs/react';
 import { ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import Heading from '@/components/heading';
-import TwoFactorRecoveryCodes from '@/components/two-factor-recovery-codes';
 import TwoFactorSetupModal from '@/components/two-factor-setup-modal';
 import { Button } from '@/components/ui/button';
 import { useTwoFactorAuth } from '@/hooks/use-two-factor-auth';
@@ -23,10 +22,7 @@ export default function ManageTwoFactor(props: Props) {
         hasSetupData,
         manualSetupKey,
         clearSetupData,
-        clearTwoFactorAuthData,
         fetchSetupData,
-        recoveryCodesList,
-        fetchRecoveryCodes,
         errors,
     } = useTwoFactorAuth();
     const [showSetupModal, setShowSetupModal] = useState<boolean>(false);
@@ -34,11 +30,11 @@ export default function ManageTwoFactor(props: Props) {
 
     useEffect(() => {
         if (prevTwoFactorEnabled.current && !twoFactorEnabled) {
-            clearTwoFactorAuthData();
+            clearSetupData();
         }
 
         prevTwoFactorEnabled.current = twoFactorEnabled;
-    }, [twoFactorEnabled, clearTwoFactorAuthData]);
+    }, [twoFactorEnabled, clearSetupData]);
 
     if (!(props.canManageTwoFactor ?? false)) {
         return null;
@@ -72,12 +68,6 @@ export default function ManageTwoFactor(props: Props) {
                             )}
                         </Form>
                     </div>
-
-                    <TwoFactorRecoveryCodes
-                        recoveryCodesList={recoveryCodesList}
-                        fetchRecoveryCodes={fetchRecoveryCodes}
-                        errors={errors}
-                    />
                 </div>
             ) : (
                 <div className="flex flex-col items-start justify-start space-y-4">

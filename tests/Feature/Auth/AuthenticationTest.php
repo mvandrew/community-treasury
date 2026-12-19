@@ -1,10 +1,8 @@
 <?php
 
-use App\Enums\TeamRole;
-use App\Models\Team;
-use App\Models\TeamInvitation;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
@@ -28,25 +26,13 @@ test('login document starts in the selected theme', function () {
         ->and($light->getContent())->not->toMatch('/<html\b[^>]*\bclass="dark"/');
 });
 
-test('login screen includes team invitation context', function () {
-    $owner = User::factory()->create();
-    $team = Team::factory()->create(['name' => 'Laravel Team']);
-    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-
-    $invitation = TeamInvitation::factory()->create([
-        'team_id' => $team->id,
-        'email' => 'invited@example.com',
-        'invited_by' => $owner->id,
-    ]);
-
-    $response = $this->get(route('login', ['invitation' => $invitation->code]));
-
-    $response->assertOk();
-    $response->assertInertia(fn (Assert $page) => $page
-        ->component('auth/login')
-        ->where('teamInvitation.code', $invitation->code)
-        ->where('teamInvitation.teamName', 'Laravel Team'),
-    );
+test('login ignores team invitation context', function () {
+    $this->get(route('login', ['invitation' => 'example']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('auth/login')
+            ->missing('teamInvitation'),
+        );
 });
 
 test('users can authenticate using the login screen', function () {
@@ -58,7 +44,8 @@ test('users can authenticate using the login screen', function () {
     ]);
 
     $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard'));
+    $response->assertRedirect(route('dashboard'))
+        ->assertCookieMissing(Auth::guard()->getRecallerName());
 });
 
 test('passkey login response redirects to the current team dashboard', function () {
@@ -128,4 +115,32 @@ test('users are rate limited', function () {
     ]);
 
     $response->assertTooManyRequests();
+});
+
+test('remembered login works after the session ends and is revoked at logout', function () {
+    $user = User::factory()->create();
+    $cookieName = Auth::guard()->getRecallerName();
+
+    $login = $this->post(route('login.store'), [
+        'email' => $user->email,
+        'password' => 'password',
+        'remember' => 'on',
+    ])->assertCookie($cookieName);
+    $cookie = $login->getCookie($cookieName, decrypt: false)->getValue();
+
+    session()->flush();
+    Auth::forgetGuards();
+
+    $this->withUnencryptedCookie($cookieName, $cookie)
+        ->get(route('profile.edit'))
+        ->assertOk();
+    $this->assertAuthenticatedAs($user);
+
+    $this->post(route('logout'))->assertCookieExpired($cookieName);
+    Auth::forgetGuards();
+
+    $this->withUnencryptedCookie($cookieName, $cookie)
+        ->get(route('profile.edit'))
+        ->assertRedirect(route('login'));
+    $this->assertGuest();
 });
