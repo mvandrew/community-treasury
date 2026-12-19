@@ -12,6 +12,10 @@ export type User = {
 
 export type Auth = {
     user: User;
+    access: {
+        superadmin: boolean;
+        sections: Partial<Record<string, number>>;
+    } | null;
 };
 
 /* @chisel-passkeys */

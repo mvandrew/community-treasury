@@ -7,9 +7,17 @@ use Illuminate\Support\Facades\DB;
 
 final class SectionAccess
 {
-    private const SECTIONS = [
-        'statement', 'parcels', 'contributions', 'payments', 'cash',
-        'funds', 'reports', 'forecast', 'opening', 'periods',
+    public const SECTIONS = [
+        'statement' => ['label' => 'Ведомость', 'readOnly' => true],
+        'parcels' => ['label' => 'Участки и люди', 'readOnly' => false],
+        'contributions' => ['label' => 'Взносы и начисления', 'readOnly' => false],
+        'payments' => ['label' => 'Платежи', 'readOnly' => false],
+        'cash' => ['label' => 'Кассы и расходы', 'readOnly' => false],
+        'funds' => ['label' => 'Фонды и целевые сборы', 'readOnly' => false],
+        'reports' => ['label' => 'Отчеты', 'readOnly' => true],
+        'forecast' => ['label' => 'Прогноз', 'readOnly' => false],
+        'opening' => ['label' => 'Начальные остатки', 'readOnly' => false],
+        'periods' => ['label' => 'Закрытие периода', 'readOnly' => false],
     ];
 
     /** @return array{superadmin: bool, sections: array<string, int>} */
@@ -29,7 +37,7 @@ final class SectionAccess
 
         foreach ($memberships as $membership) {
             if ($membership->system_code === 'superadmin') {
-                return ['superadmin' => true, 'sections' => array_fill_keys(self::SECTIONS, 2)];
+                return ['superadmin' => true, 'sections' => array_fill_keys(array_keys(self::SECTIONS), 2)];
             }
 
             if (is_string($membership->section_code)) {
@@ -43,7 +51,7 @@ final class SectionAccess
 
     public function allows(User $user, string $section, int $level): bool
     {
-        if (! in_array($level, [1, 2], true) || ! in_array($section, self::SECTIONS, true)) {
+        if (! in_array($level, [1, 2], true) || ! isset(self::SECTIONS[$section])) {
             return false;
         }
 
