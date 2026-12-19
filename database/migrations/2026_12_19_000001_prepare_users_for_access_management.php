@@ -1,9 +1,13 @@
 <?php
 
+use Database\Migrations\Support\SqliteCheckGrammar;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Database\Schema\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+
+require_once __DIR__.'/support/SqliteCheckGrammar.php';
 
 return new class extends Migration
 {
@@ -30,38 +34,31 @@ return new class extends Migration
             throw new RuntimeException('Обновление остановлено. Проверьте прежнюю настройку 2FA для users.id: '.$invalidFactors->implode(', '));
         }
 
-        // Fortify продолжает записывать незавершенный TOTP до переключения в CT-07.2.
-        if (DB::getDriverName() === 'sqlite') {
-            Schema::table('users', function (Blueprint $table) {
-                $table->string('password')->nullable()->change();
-            });
+        Schema::table('users', function (Blueprint $table) {
+            $table->string('password')->nullable()->change();
+        });
 
-            DB::statement('ALTER TABLE users ADD COLUMN is_enabled INTEGER NOT NULL DEFAULT 1 CHECK (is_enabled IN (0, 1))');
-            DB::statement('ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0 CHECK (must_change_password IN (0, 1) AND (must_change_password = 0 OR COALESCE(TRIM(password), \'\') <> \'\'))');
-
-            Schema::table('users', function (Blueprint $table) {
+        $enabled = 'is_enabled IN (0, 1)';
+        $passwordChange = "must_change_password IN (0, 1) AND (must_change_password = 0 OR COALESCE(TRIM(password), '') <> '')";
+        $addColumns = function (Builder $schema) use ($enabled, $passwordChange): void {
+            $schema->table('users', function (Blueprint $table) use ($enabled, $passwordChange) {
+                $table->unsignedTinyInteger('is_enabled')->default(1)->set('sqliteCheck', $enabled);
+                $table->unsignedTinyInteger('must_change_password')->default(0)->set('sqliteCheck', $passwordChange);
                 $table->unsignedBigInteger('access_version')->default(1);
+                // Fortify сохраняет прежний сценарий TOTP до переключения в CT-07.2.
                 $table->enum('two_factor_method', ['email', 'totp'])->nullable();
                 $table->unsignedBigInteger('totp_last_step')->nullable();
             });
+        };
+
+        if (DB::getDriverName() === 'sqlite') {
+            SqliteCheckGrammar::apply($addColumns);
 
             return;
         }
 
-        DB::statement(<<<'SQL'
-            ALTER TABLE users
-                MODIFY COLUMN password VARCHAR(255) NULL,
-                ADD COLUMN is_enabled TINYINT UNSIGNED NOT NULL DEFAULT 1,
-                ADD COLUMN must_change_password TINYINT UNSIGNED NOT NULL DEFAULT 0,
-                ADD COLUMN access_version BIGINT UNSIGNED NOT NULL DEFAULT 1,
-                ADD COLUMN two_factor_method ENUM('email', 'totp') NULL,
-                ADD COLUMN totp_last_step BIGINT UNSIGNED NULL,
-                ADD CONSTRAINT users_is_enabled_check CHECK (is_enabled IN (0, 1)),
-                ADD CONSTRAINT users_must_change_password_check CHECK (
-                    must_change_password IN (0, 1)
-                    AND (must_change_password = 0 OR COALESCE(TRIM(password), '') <> '')
-                )
-            SQL);
+        $addColumns(DB::connection()->getSchemaBuilder());
+        DB::statement("ALTER TABLE users ADD CONSTRAINT users_is_enabled_check CHECK ($enabled), ADD CONSTRAINT users_must_change_password_check CHECK ($passwordChange)");
     }
 
     public function down(): void
@@ -78,28 +75,16 @@ return new class extends Migration
             throw new RuntimeException('Откат остановлен. Прежняя схема не сохраняет текущие параметры доступа.');
         }
 
-        if (DB::getDriverName() === 'sqlite') {
-            Schema::table('users', function (Blueprint $table) {
-                $table->dropColumn(['is_enabled', 'must_change_password', 'access_version', 'two_factor_method', 'totp_last_step']);
-            });
-
-            Schema::table('users', function (Blueprint $table) {
-                $table->string('password')->change();
-            });
-
-            return;
+        if (DB::getDriverName() !== 'sqlite') {
+            DB::statement('ALTER TABLE users DROP CONSTRAINT users_is_enabled_check, DROP CONSTRAINT users_must_change_password_check');
         }
 
-        DB::statement(<<<'SQL'
-            ALTER TABLE users
-                DROP CONSTRAINT users_is_enabled_check,
-                DROP CONSTRAINT users_must_change_password_check,
-                DROP COLUMN is_enabled,
-                DROP COLUMN must_change_password,
-                DROP COLUMN access_version,
-                DROP COLUMN two_factor_method,
-                DROP COLUMN totp_last_step,
-                MODIFY COLUMN password VARCHAR(255) NOT NULL
-            SQL);
+        Schema::table('users', function (Blueprint $table) {
+            $table->dropColumn(['is_enabled', 'must_change_password', 'access_version', 'two_factor_method', 'totp_last_step']);
+        });
+
+        Schema::table('users', function (Blueprint $table) {
+            $table->string('password')->change();
+        });
     }
 };
