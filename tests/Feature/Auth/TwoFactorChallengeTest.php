@@ -58,7 +58,7 @@ test('remembered access is issued only after TOTP and recovery codes cannot sign
 
     $this->post(route('two-factor.login.store'), [
         'code' => $totp->getCurrentOtp($key),
-    ])->assertCookie($cookieName);
+    ])->assertRedirect(route('profile.edit'))->assertCookie($cookieName);
     $this->assertAuthenticatedAs($user);
 });
 

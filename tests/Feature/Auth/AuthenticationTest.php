@@ -35,7 +35,7 @@ test('login ignores team invitation context', function () {
         );
 });
 
-test('users can authenticate using the login screen', function () {
+test('a user without a team can sign in and open their profile', function () {
     $user = User::factory()->create();
 
     $response = $this->post(route('login.store'), [
@@ -44,11 +44,15 @@ test('users can authenticate using the login screen', function () {
     ]);
 
     $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard'))
+    $response->assertRedirect(route('profile.edit'))
         ->assertCookieMissing(Auth::guard()->getRecallerName());
+    expect($user->refresh()->current_team_id)->toBeNull();
+    $this->assertDatabaseCount('teams', 0);
+    $this->assertDatabaseCount('team_members', 0);
+    $this->get(route('profile.edit'))->assertOk();
 });
 
-test('passkey login response redirects to the current team dashboard', function () {
+test('passkey login response can resolve the default destination without a team', function () {
     $user = User::factory()->create();
 
     $request = Request::create(route('login', absolute: false), 'GET', server: [
@@ -59,7 +63,7 @@ test('passkey login response redirects to the current team dashboard', function 
 
     $jsonResponse = app(PasskeyLoginResponse::class)->toResponse($request);
 
-    expect($jsonResponse->getData()->redirect)->toBe(route('dashboard', ['current_team' => $user->personalTeam()->slug]));
+    expect($jsonResponse->getData()->redirect)->toBe(route('profile.edit'));
 });
 
 test('users with two factor enabled are redirected to two factor challenge', function () {

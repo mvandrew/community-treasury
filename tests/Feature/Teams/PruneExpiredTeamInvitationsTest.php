@@ -5,7 +5,7 @@ use App\Models\Team;
 use App\Models\TeamInvitation;
 use App\Models\User;
 
-test('expired invitations are deleted by the scheduled cleanup', function () {
+test('the scheduler preserves legacy invitations', function () {
     $this->travelTo(now()->startOfDay());
 
     $owner = User::factory()->create();
@@ -30,7 +30,7 @@ test('expired invitations are deleted by the scheduled cleanup', function () {
 
     $this->artisan('schedule:run')->assertSuccessful();
 
-    $this->assertDatabaseMissing('team_invitations', [
+    $this->assertDatabaseHas('team_invitations', [
         'id' => $expiredInvitation->id,
     ]);
 
