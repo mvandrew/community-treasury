@@ -16,6 +16,18 @@ test('login screen can be rendered', function () {
     $response->assertOk();
 });
 
+test('login document starts in the selected theme', function () {
+    $dark = $this->withUnencryptedCookie('appearance', 'dark')
+        ->get(route('login'));
+    $light = $this->withUnencryptedCookie('appearance', 'light')
+        ->get(route('login'));
+
+    $dark->assertOk();
+    $light->assertOk();
+    expect($dark->getContent())->toMatch('/<html\b[^>]*\bclass="dark"/')
+        ->and($light->getContent())->not->toMatch('/<html\b[^>]*\bclass="dark"/');
+});
+
 test('login screen includes team invitation context', function () {
     $owner = User::factory()->create();
     $team = Team::factory()->create(['name' => 'Laravel Team']);
