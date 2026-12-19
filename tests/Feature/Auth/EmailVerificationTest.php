@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\URL;
 test('email verification screen can be rendered', function () {
     $user = User::factory()->unverified()->create();
 
-    $response = $this->actingAs($user)->get(route('verification.notice'));
+    $response = $this->withCompletedLogin($user)->get(route('verification.notice'));
 
     $response->assertOk();
 });
@@ -24,7 +24,7 @@ test('email can be verified', function () {
         ['id' => $user->id, 'hash' => sha1($user->email)],
     );
 
-    $response = $this->actingAs($user)->get($verificationUrl);
+    $response = $this->withCompletedLogin($user)->get($verificationUrl);
 
     Event::assertDispatched(Verified::class);
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
@@ -42,7 +42,7 @@ test('email is not verified with invalid hash', function () {
         ['id' => $user->id, 'hash' => sha1('wrong-email')],
     );
 
-    $this->actingAs($user)->get($verificationUrl);
+    $this->withCompletedLogin($user)->get($verificationUrl);
 
     Event::assertNotDispatched(Verified::class);
     expect($user->fresh()->hasVerifiedEmail())->toBeFalse();
@@ -59,7 +59,7 @@ test('email is not verified with invalid user id', function () {
         ['id' => 123, 'hash' => sha1($user->email)],
     );
 
-    $this->actingAs($user)->get($verificationUrl);
+    $this->withCompletedLogin($user)->get($verificationUrl);
 
     Event::assertNotDispatched(Verified::class);
     expect($user->fresh()->hasVerifiedEmail())->toBeFalse();
@@ -70,7 +70,7 @@ test('verified user is redirected to their profile from verification prompt', fu
 
     Event::fake();
 
-    $response = $this->actingAs($user)->get(route('verification.notice'));
+    $response = $this->withCompletedLogin($user)->get(route('verification.notice'));
 
     Event::assertNotDispatched(Verified::class);
     $response->assertRedirect(route('profile.edit'));
@@ -87,7 +87,7 @@ test('already verified user visiting verification link is redirected without fir
         ['id' => $user->id, 'hash' => sha1($user->email)],
     );
 
-    $this->actingAs($user)->get($verificationUrl)
+    $this->withCompletedLogin($user)->get($verificationUrl)
         ->assertRedirect(route('profile.edit', ['verified' => 1]));
 
     Event::assertNotDispatched(Verified::class);

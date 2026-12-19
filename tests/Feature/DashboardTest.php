@@ -7,7 +7,7 @@ test('dashboard requires authentication', function () {
 });
 
 test('dashboard temporarily opens the profile', function () {
-    $this->actingAs(User::factory()->create())
+    $this->withCompletedLogin(User::factory()->create())
         ->get(route('dashboard'))
         ->assertRedirect(route('profile.edit'));
 });

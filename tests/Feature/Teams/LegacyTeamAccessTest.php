@@ -63,10 +63,10 @@ test('old team and invitation routes are unavailable and leave historical data i
     $this->get($accept)->assertNotFound();
     $this->get($oldDashboard)->assertNotFound();
 
-    $this->actingAs($invitee)->get($accept)->assertNotFound();
+    $this->withCompletedLogin($invitee)->get($accept)->assertNotFound();
     $this->delete($decline)->assertNotFound();
 
-    $this->actingAs($owner)->get($oldDashboard)->assertNotFound();
+    $this->withCompletedLogin($owner)->get($oldDashboard)->assertNotFound();
     $this->get('/settings/teams')->assertNotFound();
     $this->post('/settings/teams')->assertNotFound();
     $this->get($teamUrl)->assertNotFound();

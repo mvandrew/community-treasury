@@ -6,7 +6,7 @@ test('profile page is displayed', function () {
     $user = User::factory()->create();
 
     $response = $this
-        ->actingAs($user)
+        ->withCompletedLogin($user)
         ->get(route('profile.edit'));
 
     $response->assertOk();
@@ -16,7 +16,7 @@ test('profile information can be updated', function () {
     $user = User::factory()->create();
 
     $response = $this
-        ->actingAs($user)
+        ->withCompletedLogin($user)
         ->patch(route('profile.update'), [
             'name' => 'Test User',
             'email' => 'test@example.com',
@@ -24,8 +24,9 @@ test('profile information can be updated', function () {
 
     $response
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('profile.edit'));
+        ->assertRedirect(route('login'));
 
+    $this->assertGuest();
     $user->refresh();
 
     expect($user->name)->toBe('Test User');
@@ -37,7 +38,7 @@ test('email verification status is unchanged when the email address is unchanged
     $user = User::factory()->create();
 
     $response = $this
-        ->actingAs($user)
+        ->withCompletedLogin($user)
         ->patch(route('profile.update'), [
             'name' => 'Test User',
             'email' => $user->email,
@@ -53,7 +54,7 @@ test('email verification status is unchanged when the email address is unchanged
 test('a user cannot delete their own account', function () {
     $user = User::factory()->create();
 
-    $this->actingAs($user)
+    $this->withCompletedLogin($user)
         ->delete('/settings/profile', ['password' => 'password'])
         ->assertMethodNotAllowed();
 

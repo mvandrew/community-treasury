@@ -18,7 +18,7 @@ test('passkey endpoints are unavailable and existing credentials are preserved',
     $this->post('/passkeys/login')->assertNotFound();
     $this->assertGuest();
 
-    $this->actingAs($user);
+    $this->withCompletedLogin($user);
     $this->get('/passkeys/confirm/options')->assertNotFound();
     $this->post('/passkeys/confirm')
         ->assertNotFound()

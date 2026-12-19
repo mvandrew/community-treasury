@@ -78,7 +78,13 @@ final class SuperadminAccess
             }
 
             if ($enabled !== null) {
-                $target->forceFill(['is_enabled' => $enabled])->save();
+                $target->forceFill(['is_enabled' => $enabled]);
+                if ($target->isDirty('is_enabled')) {
+                    $target->save();
+                    if (! $enabled) {
+                        app(SessionAccess::class)->revoke($target->id);
+                    }
+                }
             }
 
             if (! $memberIds->contains(fn (int $id) => $this->canManage($users->get($id)))) {

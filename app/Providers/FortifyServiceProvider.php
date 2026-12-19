@@ -2,12 +2,15 @@
 
 namespace App\Providers;
 
+use App\Actions\Access\SessionAccess;
 use App\Http\Responses\LoginResponse;
 use App\Http\Responses\PasskeyLoginResponse;
 use App\Http\Responses\TwoFactorLoginResponse;
 use App\Http\Responses\VerifyEmailResponse;
+use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -15,6 +18,8 @@ use Inertia\Inertia;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse as TwoFactorLoginResponseContract;
 use Laravel\Fortify\Contracts\VerifyEmailResponse as VerifyEmailResponseContract;
+use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
+use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Contracts\PasskeyLoginResponse as PasskeyLoginResponseContract;
 
@@ -36,8 +41,48 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Fortify::authenticateUsing($this->authenticate(...));
+        Event::listen(TwoFactorAuthenticationConfirmed::class, $this->renewAfterFactorChange(...));
+        Event::listen(TwoFactorAuthenticationDisabled::class, $this->renewAfterFactorChange(...));
         $this->configureViews();
         $this->configureRateLimiting();
+    }
+
+    private function renewAfterFactorChange(TwoFactorAuthenticationConfirmed|TwoFactorAuthenticationDisabled $event): void
+    {
+        if (! $event->user->wasChanged('two_factor_confirmed_at')) {
+            return;
+        }
+
+        $access = app(SessionAccess::class);
+        $access->revoke($event->user->id);
+        $access->renewCurrent(request(), $event->user);
+    }
+
+    private function authenticate(Request $request): ?User
+    {
+        $validated = $request->attributes->get(User::class);
+        if ($validated instanceof User) {
+            return $validated;
+        }
+
+        $access = app(SessionAccess::class);
+        $provider = $access->guard()->getProvider();
+        $credentials = $request->only(Fortify::username(), 'password');
+        $user = User::query()->where('email', $credentials[Fortify::username()])->lockForUpdate()->first();
+
+        if ($user === null || ! $access->canSignIn($user) || ! $provider->validateCredentials($user, $credentials)) {
+            return null;
+        }
+
+        if (config('hashing.rehash_on_login', true)) {
+            $provider->rehashPasswordIfRequired($user, $credentials);
+        }
+
+        $request->session()->put(SessionAccess::LOGIN_VERSION, $user->access_version);
+        $request->attributes->set(User::class, $user);
+
+        return $user;
     }
 
     /**

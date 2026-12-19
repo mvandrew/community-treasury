@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Actions\Access\SessionAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
@@ -55,9 +56,15 @@ class SecurityController extends Controller
      */
     public function update(PasswordUpdateRequest $request): RedirectResponse
     {
-        $request->user()->update([
+        $user = $request->user();
+        $user->forceFill([
             'password' => $request->password,
-        ]);
+            'must_change_password' => false,
+        ])->save();
+
+        $access = app(SessionAccess::class);
+        $access->revoke($user->id);
+        $access->renewCurrent($request, $user);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
 

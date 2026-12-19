@@ -66,7 +66,7 @@ test('authenticated users cannot read or regenerate recovery codes', function ()
     $user = User::factory()->withTwoFactor()->create();
     $before = $user->two_factor_recovery_codes;
 
-    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+    $this->withCompletedLogin($user)->withSession(['auth.password_confirmed_at' => time()]);
     $this->get('/user/two-factor-recovery-codes')->assertNotFound();
     $this->post('/user/two-factor-recovery-codes')->assertNotFound();
 

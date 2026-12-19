@@ -47,7 +47,7 @@ test('multiple database sessions can belong to one user', function () {
 
 test('Fortify can still set up and disable TOTP on the extended schema', function () {
     $user = User::factory()->create();
-    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+    $this->withCompletedLogin($user)->withSession(['auth.password_confirmed_at' => time()]);
 
     $this->postJson(route('two-factor.enable'))->assertOk();
     $user->refresh();
