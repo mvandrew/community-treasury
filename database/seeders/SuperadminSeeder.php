@@ -8,6 +8,7 @@ use DomainException;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Validator;
+use PDOException;
 use RuntimeException;
 
 /** Создаёт первого суперадминистратора через интерактивный запуск Artisan. */
@@ -22,7 +23,13 @@ final class SuperadminSeeder extends Seeder
         $command = $this->command ?? throw new RuntimeException('SuperadminSeeder must be run from Artisan.');
 
         // Участник системной группы исключает повторную инициализацию.
-        if ($access->hasMembers()) {
+        try {
+            $hasMembers = $access->hasMembers();
+        } catch (PDOException $error) {
+            $command->fail($this->databaseMessage($error));
+        }
+
+        if ($hasMembers) {
             $command->info('The system group already has a member.');
 
             return;
@@ -45,16 +52,50 @@ final class SuperadminSeeder extends Seeder
         );
 
         if ($validator->fails()) {
-            throw new DomainException($validator->errors()->first());
+            $command->fail($validator->errors()->first());
         }
 
         // Создаём пользователя и системную группу.
         try {
             $created = $access->initialize($name, $email, $password);
-        } catch (QueryException) {
-            throw new RuntimeException('Unable to create the superadmin. Check the database connection and try again.');
+        } catch (DomainException $error) {
+            $command->fail($error->getMessage());
+        } catch (PDOException $error) {
+            $command->fail($this->databaseMessage($error));
         }
 
         $command->info($created ? 'The first superadmin has been created.' : 'The system group already has a member.');
+    }
+
+    private function databaseMessage(PDOException $error): string
+    {
+        $driver = $error instanceof QueryException ? $error->getPrevious() : $error;
+        if (! $driver instanceof PDOException) {
+            return 'The database operation failed.';
+        }
+
+        // PDO may include values or connection details even without Laravel's SQL suffix.
+        $message = strtok($driver->getMessage(), "\r\n") ?: '';
+        if ($error instanceof QueryException) {
+            $values = array_filter($error->getBindings(), fn ($value) => is_string($value) && $value !== '');
+            $message = strtr($message, array_fill_keys($values, '[redacted]'));
+        }
+
+        // Keep only application table and column names from MariaDB's qualified column path.
+        $message = preg_replace(
+            '/(\bfor column )`[^`]+`\.`(access_groups|access_group_members|users)`\.`([a-z_]+)`( at row \d+\.?$)/i',
+            '$1$2.$3$4',
+            $message,
+        ) ?? '';
+
+        $message = preg_replace(
+            <<<'REGEX'
+                ~(?<![[:alnum:]])(['"`])(?:\\.|(?!\1)[^\\])*(?:\1|$)|\b(?:connection|dsn|host|dbname|username|password|pwd|token|secret|sql)\s*[:=].*|\b(?:mysql|mariadb|pgsql|sqlsrv|sqlite):\S.*|\b[a-z][a-z0-9+.-]*://.*~i
+                REGEX,
+            '[redacted]',
+            $message,
+        );
+
+        return trim($message ?? '') ?: 'The database operation failed.';
     }
 }

@@ -5,6 +5,7 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\SuperadminSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -102,4 +103,58 @@ test('removal succeeds with a working replacement and the removed author loses a
         ->toThrow(AuthorizationException::class);
     $this->assertDatabaseMissing('access_group_members', ['user_id' => $first->id]);
     $this->assertDatabaseHas('access_group_members', ['user_id' => $second->id]);
+});
+
+test('the seeder explains an insert failure without displaying SQL or connection details', function (string $message, string $expected) {
+    DB::connection()->beforeExecuting(function (string $sql, array $bindings) use ($message): void {
+        if (! preg_match('/^insert into ["`]users["`] /i', $sql)) {
+            return;
+        }
+
+        $driver = new PDOException(str_replace('%value%', (string) $bindings[1], $message));
+        throw new QueryException('connection-detail-fixture', $sql, $bindings, $driver);
+    });
+
+    $password = Str::random(24);
+    $this->artisan('db:seed', ['--class' => SuperadminSeeder::class])
+        ->expectsQuestion('Superadmin name', 'Председатель')
+        ->expectsQuestion('Email address', 'admin@example.test')
+        ->expectsQuestion('Password', $password)
+        ->expectsQuestion('Confirm password', $password)
+        ->expectsOutputToContain($expected)
+        ->doesntExpectOutputToContain('driver-detail-fixture')
+        ->doesntExpectOutputToContain('connection-detail-fixture')
+        ->doesntExpectOutputToContain('fixture_database')
+        ->doesntExpectOutputToContain('admin@example.test')
+        ->doesntExpectOutputToContain('insert into')
+        ->doesntExpectOutputToContain($password)
+        ->assertFailed();
+
+    $this->assertDatabaseEmpty('users');
+    $this->assertDatabaseEmpty('access_groups');
+    $this->assertDatabaseEmpty('access_group_members');
+})->with([
+    'missing default' => [
+        "SQLSTATE[HY000]: General error: 1364 Field 'driver-detail-fixture' doesn't have a default value. Input: %value%",
+        "SQLSTATE[HY000]: General error: 1364 Field [redacted] doesn't have a default value",
+    ],
+    'invalid string' => [
+        "SQLSTATE[22007]: Invalid datetime format: 1366 Incorrect string value: '%value%' for column `fixture_database`.`users`.`email` at row 1.",
+        '1366 Incorrect string value: [redacted] for column users.email at row 1.',
+    ],
+]);
+
+test('the seeder reports a connection failure during the membership check before asking for input', function () {
+    DB::connection()->beforeExecuting(function (string $sql): void {
+        if (! str_contains(strtolower($sql), 'access_group_members')) {
+            return;
+        }
+
+        throw new PDOException("SQLSTATE[HY000] [2002] Can't connect to server 'driver-detail-fixture'");
+    });
+
+    $this->artisan('db:seed', ['--class' => SuperadminSeeder::class, '--no-interaction' => true])
+        ->expectsOutputToContain("SQLSTATE[HY000] [2002] Can't connect to server [redacted]")
+        ->doesntExpectOutputToContain('driver-detail-fixture')
+        ->assertFailed();
 });
