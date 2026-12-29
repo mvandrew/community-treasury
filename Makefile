@@ -17,12 +17,12 @@ IMAGE           := $(DOCKER_REGISTRY)/$(DOCKER_USER)/$(IMAGE_NAME)
 # (QEMU/binfmt — идут в комплекте Docker Desktop). Override: make docker-build PLATFORM=...
 PLATFORM ?= linux/amd64
 
-# Неизменяемый per-commit тег (совпадает с metadata-action type=sha,prefix=sha-, 7 симв.)
+# Тег коммита для проверенного образа.
 GIT_SHA := $(shell git rev-parse --short=7 HEAD 2>/dev/null)
 GIT_REF := $(shell git rev-parse HEAD 2>/dev/null)
 SHA_TAG := sha-$(GIT_SHA)
 
-# Опциональный semver-тег (без ведущей v, как metadata-action): make docker-release VERSION=1.2.3
+# Тег версии без префикса v.
 VERSION ?=
 
 # Default target
@@ -66,10 +66,10 @@ help: ## Show this help
 	@echo ""
 	@echo "Docker Image (GHCR, prod):"
 	@echo "  make docker-login    Login to GHCR (needs GHCR_PAT env var)"
-	@echo "  make docker-build    Build prod image locally like CI (buildx, linux/amd64)"
-	@echo "  make docker-push     Push built tags (latest + sha-<commit>) to GHCR"
-	@echo "  make docker-release  Build + push in one step (exact CI equivalent)"
-	@echo "                       Optional: VERSION=1.2.3, PLATFORM=linux/arm64"
+	@echo "  make docker-build    Build the release candidate locally (linux/amd64)"
+	@echo "  make docker-verify   Run checks, build and test the local image"
+	@echo "  make docker-push     Publish the verified image from a protected release tag"
+	@echo "                       Optional: VERSION=1.2.3, BUILD_FLAGS=--no-cache"
 	@echo ""
 	@echo "Queue Management:"
 	@echo "  make queue-work q=.. Start worker for specific queue (default: default)"
@@ -410,28 +410,40 @@ docker-login: ## Login to GHCR (usage: GHCR_PAT=<token> make docker-login)
 	@[ -n "$$GHCR_PAT" ] || { echo "Error: GHCR_PAT is not set. Usage: GHCR_PAT=<token> make docker-login"; exit 1; }
 	@echo "$$GHCR_PAT" | docker login $(DOCKER_REGISTRY) -u $(DOCKER_USER) --password-stdin
 
-docker-build: ## Build prod image locally like CI (buildx --load, linux/amd64). Requires ./Dockerfile.
-	@[ -n "$(GIT_SHA)" ] || { echo "Error: cannot resolve git short SHA"; exit 1; }
-	@[ -f Dockerfile ] || { echo "Error: Dockerfile not found. Создайте production Dockerfile перед сборкой образа."; exit 1; }
-	docker buildx build --platform $(PLATFORM) --file Dockerfile \
-		--tag $(IMAGE):latest --tag $(IMAGE):$(SHA_TAG) \
+.PHONY: docker-checks docker-verify docker-smoke
+
+docker-checks: ## Build assets and run tests, PHPStan and TypeScript with disposable MariaDB
+	docker buildx build $(BUILD_FLAGS) --platform $(PLATFORM) --target checks --load --tag $(IMAGE):checks-$(SHA_TAG) .
+	python3 scripts/check-image.py $(IMAGE):checks-$(SHA_TAG) --checks
+
+docker-build: ## Build the local release candidate without publishing
+	@test -n "$(GIT_SHA)"
+	docker buildx build $(BUILD_FLAGS) --platform $(PLATFORM) --file Dockerfile \
+		--tag $(IMAGE):$(SHA_TAG) \
 		$(if $(VERSION),--tag $(IMAGE):$(VERSION),) \
 		--label org.opencontainers.image.revision=$(GIT_REF) \
 		--label org.opencontainers.image.source=https://github.com/$(DOCKER_USER)/community-treasury \
 		--load .
 
-docker-push: ## Push built tags to GHCR (run docker-login first)
-	@[ -n "$(GIT_SHA)" ] || { echo "Error: cannot resolve git short SHA"; exit 1; }
-	docker push $(IMAGE):latest
-	docker push $(IMAGE):$(SHA_TAG)
-	$(if $(VERSION),docker push $(IMAGE):$(VERSION),@true)
+docker-smoke: ## Check the built image with temporary data
+	python3 scripts/check-image.py $(IMAGE):$(SHA_TAG)
 
-docker-release: ## Build + push in one buildx step — exact CI equivalent (run docker-login first). Requires ./Dockerfile.
-	@[ -n "$(GIT_SHA)" ] || { echo "Error: cannot resolve git short SHA"; exit 1; }
-	@[ -f Dockerfile ] || { echo "Error: Dockerfile not found. Создайте production Dockerfile перед публикацией образа."; exit 1; }
-	docker buildx build --platform $(PLATFORM) --file Dockerfile \
-		--tag $(IMAGE):latest --tag $(IMAGE):$(SHA_TAG) \
-		$(if $(VERSION),--tag $(IMAGE):$(VERSION),) \
-		--label org.opencontainers.image.revision=$(GIT_REF) \
-		--label org.opencontainers.image.source=https://github.com/$(DOCKER_USER)/community-treasury \
-		--push .
+docker-verify: ## Verify the release without registry access
+	$(MAKE) docker-checks
+	$(MAKE) docker-build
+	$(MAKE) docker-smoke
+
+docker-push: ## Publish the image ID passed by the verification job
+	@test "$$GITHUB_ACTIONS" = true && test "$$GITHUB_EVENT_NAME" = push && \
+		test "$$GITHUB_REF_TYPE" = tag && test "$$GITHUB_REF_PROTECTED" = true && \
+		test "$$GITHUB_REF_NAME" = "v$$VERSION" && test "$$GITHUB_SHA" = "$(GIT_REF)"
+	@printf '%s\n' "$$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$$'
+	@test -n "$$VERIFIED_IMAGE" && test "$$VERIFIED_IMAGE" = "$$(docker image inspect --format '{{.Id}}' $(IMAGE):$(SHA_TAG))"
+	@test "$$VERIFIED_IMAGE" = "$$(docker image inspect --format '{{.Id}}' $(IMAGE):$(VERSION))"
+	@test -n "$$GITHUB_STEP_SUMMARY"
+	docker push $(IMAGE):$(SHA_TAG)
+	docker push $(IMAGE):$(VERSION)
+	@digest=$$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$$VERIFIED_IMAGE" | grep -F '$(IMAGE)@sha256:' | head -1); \
+		test -n "$$digest" && printf '%s %s %s\n' "$(GIT_REF)" "$(VERSION)" "$$digest" >> "$$GITHUB_STEP_SUMMARY"
+
+docker-release: docker-push
