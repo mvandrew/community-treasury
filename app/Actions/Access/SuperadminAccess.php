@@ -54,20 +54,34 @@ final class SuperadminAccess
         }, attempts: 3);
     }
 
-    public function change(int $actorId, int $userId, ?bool $member = null, ?bool $enabled = null): void
-    {
-        DB::transaction(function () use ($actorId, $userId, $member, $enabled): void {
+    /** @param list<int>|null $groups */
+    public function change(
+        int $actorId,
+        int $userId,
+        ?bool $member = null,
+        ?bool $enabled = null,
+        ?string $name = null,
+        ?array $groups = null,
+        ?int $actorVersion = null,
+    ): void {
+        DB::transaction(function () use ($actorId, $userId, $member, $enabled, $name, $groups, $actorVersion): void {
             $groupId = $this->lockGroup();
             $memberIds = $this->members($groupId)->lockForUpdate()->pluck('user_id')->map(fn ($id) => (int) $id);
             $users = User::query()->whereKey($memberIds->concat([$actorId, $userId])->unique()->all())
                 ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
             $actor = $users->get($actorId);
-            if ($actor === null || ! $memberIds->containsStrict($actorId) || ! $this->canManage($actor)) {
+            if ($actor === null || ! $memberIds->containsStrict($actorId) || ! $this->canManage($actor)
+                || ($actorVersion !== null && ($actor->access_version !== $actorVersion || $actor->must_change_password))) {
                 throw new AuthorizationException('Требуются полномочия действующего суперадминистратора.');
             }
 
             $target = $users->get($userId) ?? throw (new ModelNotFoundException)->setModel(User::class, [$userId]);
+
+            if ($groups !== null) {
+                $member = in_array($groupId, $groups, true);
+                $this->syncGroups($userId, $groupId, $groups);
+            }
 
             if ($member === true && ! $memberIds->containsStrict($userId)) {
                 $this->members($groupId)->insert(['group_id' => $groupId, 'user_id' => $userId]);
@@ -77,20 +91,42 @@ final class SuperadminAccess
                 $memberIds = $memberIds->reject(fn (int $id) => $id === $userId);
             }
 
+            if ($name !== null) {
+                $target->name = $name;
+            }
             if ($enabled !== null) {
-                $target->forceFill(['is_enabled' => $enabled]);
-                if ($target->isDirty('is_enabled')) {
-                    $target->save();
-                    if (! $enabled) {
-                        app(SessionAccess::class)->revoke($target->id);
-                    }
-                }
+                $target->is_enabled = $enabled;
             }
 
             if (! $memberIds->contains(fn (int $id) => $this->canManage($users->get($id)))) {
-                throw new DomainException('Должен остаться хотя бы один активный суперадминистратор с установленным паролем.');
+                throw new DomainException('Сначала назначьте другого активного суперадминистратора с установленным паролем.');
+            }
+
+            if ($target->isDirty()) {
+                $target->save();
+                if ($target->wasChanged('is_enabled') && ! $target->is_enabled) {
+                    app(SessionAccess::class)->revoke($userId);
+                }
             }
         }, attempts: 3);
+    }
+
+    /** @param list<int> $groups */
+    private function syncGroups(int $userId, int $systemId, array $groups): void
+    {
+        $selected = array_diff($groups, [$systemId]);
+        $available = DB::table('access_groups')->whereNull('system_code')->whereIn('id', $selected)
+            ->orderBy('id')->lockForUpdate()->pluck('id');
+        if ($available->count() !== count($selected)) {
+            throw new DomainException('Проверьте список выбранных групп.');
+        }
+
+        $memberships = DB::table('access_group_members')->where('user_id', $userId)->where('group_id', '<>', $systemId);
+        $current = (clone $memberships)->lockForUpdate()->pluck('group_id')->all();
+        $memberships->whereIn('group_id', array_diff($current, $selected))->delete();
+        foreach (array_diff($selected, $current) as $id) {
+            DB::table('access_group_members')->insert(['user_id' => $userId, 'group_id' => $id]);
+        }
     }
 
     private function lockGroup(bool $create = false): int

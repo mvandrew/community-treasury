@@ -80,7 +80,7 @@ test('removing the last working superadmin rolls back membership and activity', 
     $access->change($admin->id, $invited->id, member: true);
 
     expect(fn () => $access->change($admin->id, $admin->id, member: false, enabled: false))
-        ->toThrow(DomainException::class, 'Должен остаться хотя бы один активный суперадминистратор с установленным паролем.');
+        ->toThrow(DomainException::class, 'Сначала назначьте другого активного суперадминистратора с установленным паролем.');
 
     $this->assertDatabaseHas('access_group_members', ['user_id' => $admin->id]);
     $this->assertDatabaseHas('users', ['id' => $admin->id, 'is_enabled' => 1]);

@@ -4,6 +4,7 @@ export const pageTitles = {
     security: 'Безопасность',
     appearance: 'Оформление',
     settings: 'Настройки',
+    users: 'Пользователи',
     userGroups: 'Группы пользователей',
     twoFactor: 'Двухфакторная аутентификация',
 };

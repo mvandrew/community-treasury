@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { UsersRound } from 'lucide-react';
+import { UserRound, UsersRound } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -13,13 +13,21 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { pageTitles } from '@/lib/interface-labels';
-import { index } from '@/routes/access/groups';
+import { index as groups } from '@/routes/access/groups';
+import { index as users } from '@/routes/access/users';
 import type { NavItem } from '@/types';
 
 export function AppSidebar() {
     const { auth } = usePage().props;
     const mainNavItems: NavItem[] = auth.access?.superadmin
-        ? [{ title: pageTitles.userGroups, href: index(), icon: UsersRound }]
+        ? [
+              { title: pageTitles.users, href: users(), icon: UserRound },
+              {
+                  title: pageTitles.userGroups,
+                  href: groups(),
+                  icon: UsersRound,
+              },
+          ]
         : [];
 
     return (
