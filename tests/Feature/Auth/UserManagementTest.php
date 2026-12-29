@@ -116,7 +116,7 @@ test('with another working admin self removal redirects to an accessible page', 
     app(SuperadminAccess::class)->change($actor->id, $other->id, member: true);
     $this->withCompletedLogin($actor)->patch(route('access.users.update', $actor), [
         'name' => 'Новое имя', 'is_enabled' => $enabled, 'groups' => $enabled ? [] : [$this->system],
-    ])->assertRedirect(route($enabled ? 'dashboard' : 'login'));
+    ])->assertRedirect(route($enabled ? 'home' : 'login'));
     expect($actor->refresh()->is_enabled)->toBe($enabled)->and($actor->name)->toBe('Новое имя');
     $this->get(route('access.users.index'))->assertStatus($enabled ? 403 : 302);
     $this->withCompletedLogin($other)->get(route('access.users.index'))->assertOk();

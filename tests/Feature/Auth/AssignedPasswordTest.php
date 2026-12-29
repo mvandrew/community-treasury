@@ -42,7 +42,7 @@ test('creation normalizes email, assigns groups and respects the initial change 
     $this->assertDatabaseCount('users', 2);
     $this->post(route('logout'));
     $this->post(route('login.store'), ['email' => $data['email'], 'password' => $data['password']])
-        ->assertRedirect(route($required ? 'user-password.edit' : 'profile.edit'));
+        ->assertRedirect(route($required ? 'user-password.edit' : 'home'));
     if ($required) {
         $this->get(route('user-password.edit'))->assertInertia(fn (Assert $page) => $page->component('auth/change-password'));
         $this->get(route('appearance.edit'))->assertForbidden();
@@ -89,6 +89,7 @@ test('mandatory change survives interruption and errors and renews only the curr
     $this->patchJson(route('profile.update'), ['name' => 'Изменение'])->assertForbidden();
     $this->post(route('logout'))->assertRedirect();
     expect($user->refresh()->must_change_password)->toBeTrue();
+    $this->get(route('appearance.edit'))->assertRedirect(route('login'));
     $this->post(route('login.store'), $login)->assertRedirect(route('user-password.edit'));
     $url = route('user-password.update');
     $this->putJson($url, ['current_password' => Str::random(20), ...assignedCredentials(false)])
@@ -100,7 +101,7 @@ test('mandatory change survives interruption and errors and renews only the curr
     $next = assignedCredentials(false);
     $oldSession = session()->getId();
     $this->put($url, ['current_password' => $initial['password'], ...$next])
-        ->assertRedirect(route('profile.edit'))->assertSessionHas(SessionAccess::VERSION, 2);
+        ->assertRedirect(route('appearance.edit'))->assertSessionHas(SessionAccess::VERSION, 2);
     expect(session()->getId())->not->toBe($oldSession)
         ->and($user->refresh()->must_change_password)->toBeFalse()
         ->and(Hash::check($initial['password'], $user->password))->toBeFalse()
@@ -187,12 +188,15 @@ test('a replaced password cancels a pending second factor and redirects only aft
         ->assertSessionMissing('login.id')->assertSessionMissing(SessionAccess::LOGIN_VERSION);
     $this->assertGuest();
     $this->postJson(route('login.store'), ['email' => $user->email, 'password' => $previous])->assertUnprocessable();
+    $this->get(route('appearance.edit'))->assertRedirect(route('login'));
     $this->post(route('login.store'), ['email' => $user->email, 'password' => $next['password']])
         ->assertRedirect(route('two-factor.login'));
     $this->assertGuest();
     $this->post(route('two-factor.login.store'), ['code' => $totp->getCurrentOtp($key)])
         ->assertRedirect(route('user-password.edit'));
     $this->get(route('profile.edit'))->assertForbidden();
+    $this->put(route('user-password.update'), ['current_password' => $next['password'], ...assignedCredentials(false)])
+        ->assertRedirect(route('appearance.edit'));
 });
 
 test('a remembered browser cannot resume after a voluntary or administrative change', function (bool $byAdmin) {

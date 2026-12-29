@@ -1,10 +1,11 @@
-import { usePage } from '@inertiajs/react';
-import { Settings, UserRound, UsersRound } from 'lucide-react';
+import { Link, router } from '@inertiajs/react';
+import { useEffect } from 'react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {
     Sidebar,
+    useSidebar,
     SidebarContent,
     SidebarFooter,
     SidebarHeader,
@@ -12,29 +13,19 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { useAdminNavigation } from '@/hooks/use-admin-navigation';
 import { pageTitles } from '@/lib/interface-labels';
-import { index as groups } from '@/routes/access/groups';
-import { index as users } from '@/routes/access/users';
-import { edit as community } from '@/routes/community';
-import type { NavItem } from '@/types';
+import { home } from '@/routes';
 
 export function AppSidebar() {
-    const { auth } = usePage().props;
-    const mainNavItems: NavItem[] = auth.access?.superadmin
-        ? [
-              { title: pageTitles.users, href: users(), icon: UserRound },
-              {
-                  title: pageTitles.userGroups,
-                  href: groups(),
-                  icon: UsersRound,
-              },
-              {
-                  title: pageTitles.community,
-                  href: community(),
-                  icon: Settings,
-              },
-          ]
-        : [];
+    const mainNavItems = useAdminNavigation();
+    const { openMobile, setOpenMobile } = useSidebar();
+
+    useEffect(() => {
+        if (openMobile) {
+            return router.on('navigate', () => setOpenMobile(false));
+        }
+    }, [openMobile, setOpenMobile]);
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -42,9 +33,9 @@ export function AppSidebar() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <div>
+                            <Link href={home()} aria-label={pageTitles.home}>
                                 <AppLogo />
-                            </div>
+                            </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>

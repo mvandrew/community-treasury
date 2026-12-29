@@ -21,13 +21,13 @@ test('a legacy owner signs in without exposing or changing the old team context'
         'email' => $owner->email,
         'password' => 'password',
         'remember' => 'on',
-    ])->assertRedirect(route('profile.edit'))
+    ])->assertRedirect(route('home'))
         ->assertCookie(Auth::guard()->getRecallerName());
 
-    $this->get(route('profile.edit'))
+    $this->get(route('home'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('settings/profile')
+            ->component('dashboard')
             ->where('auth.user.id', $owner->id)
             ->missing('auth.user.current_team_id')
             ->missing('currentTeam')

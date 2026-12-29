@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Actions\Access\LoginDestination;
 use App\Actions\Access\SessionAccess;
 use App\Http\Responses\LoginResponse;
 use App\Http\Responses\PasskeyLoginResponse;
@@ -80,6 +81,7 @@ class FortifyServiceProvider extends ServiceProvider
             $provider->rehashPasswordIfRequired($user, $credentials);
         }
 
+        LoginDestination::remember($request);
         $request->session()->put(SessionAccess::LOGIN_VERSION, $user->access_version);
         $request->attributes->set(User::class, $user);
 

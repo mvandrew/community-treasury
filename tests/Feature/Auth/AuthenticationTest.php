@@ -44,7 +44,7 @@ test('a user without a team can sign in and open their profile', function () {
     ]);
 
     $this->assertAuthenticated();
-    $response->assertRedirect(route('profile.edit'))
+    $response->assertRedirect(route('home'))
         ->assertCookieMissing(Auth::guard()->getRecallerName());
     expect($user->refresh()->current_team_id)->toBeNull();
     $this->assertDatabaseCount('teams', 0);
@@ -63,7 +63,7 @@ test('passkey login response can resolve the default destination without a team'
 
     $jsonResponse = app(PasskeyLoginResponse::class)->toResponse($request);
 
-    expect($jsonResponse->getData()->redirect)->toBe(route('profile.edit'));
+    expect($jsonResponse->getData()->redirect)->toBe(route('home'));
 });
 
 test('users with two factor enabled are redirected to two factor challenge', function () {
@@ -136,15 +136,15 @@ test('remembered login works after the session ends and is revoked at logout', f
     Auth::forgetGuards();
 
     $this->withUnencryptedCookie($cookieName, $cookie)
-        ->get(route('profile.edit'))
-        ->assertOk();
+        ->get(route('home'))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page->component('dashboard'));
     $this->assertAuthenticatedAs($user);
 
     $this->post(route('logout'))->assertCookieExpired($cookieName);
     Auth::forgetGuards();
 
     $this->withUnencryptedCookie($cookieName, $cookie)
-        ->get(route('profile.edit'))
+        ->get(route('home'))
         ->assertRedirect(route('login'));
     $this->assertGuest();
 });

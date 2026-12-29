@@ -198,7 +198,7 @@ final class UserController
             }
 
             if ($actor->cannot('manage-access')) {
-                return to_route('dashboard');
+                return to_route('home');
             }
         }
 

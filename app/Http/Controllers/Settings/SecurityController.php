@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Actions\Access\LoginDestination;
 use App\Actions\Access\SessionAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
@@ -81,6 +82,6 @@ class SecurityController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Пароль обновлён.']);
 
-        return $mandatory ? to_route('profile.edit') : back();
+        return $mandatory ? LoginDestination::redirect($request) : back();
     }
 }

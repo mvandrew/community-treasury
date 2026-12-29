@@ -43,6 +43,7 @@ test('remembered access is issued only after TOTP and recovery codes cannot sign
         'two_factor_secret' => encrypt($key),
     ]);
     $cookieName = Auth::guard()->getRecallerName();
+    $this->get(route('appearance.edit'))->assertRedirect(route('login'));
 
     $this->post(route('login.store'), [
         'email' => $user->email,
@@ -54,11 +55,12 @@ test('remembered access is issued only after TOTP and recovery codes cannot sign
         'recovery_code' => $user->recoveryCodes()[0],
     ])->assertUnprocessable()->assertJsonValidationErrors('code');
     $this->assertGuest();
+    $this->get('/')->assertRedirect(route('login'));
     $this->get(route('profile.edit'))->assertRedirect(route('login'));
 
     $this->post(route('two-factor.login.store'), [
         'code' => $totp->getCurrentOtp($key),
-    ])->assertRedirect(route('profile.edit'))->assertCookie($cookieName);
+    ])->assertRedirect(route('appearance.edit'))->assertCookie($cookieName);
     $this->assertAuthenticatedAs($user);
 });
 

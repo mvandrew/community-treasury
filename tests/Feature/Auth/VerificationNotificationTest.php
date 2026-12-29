@@ -23,7 +23,7 @@ test('does not send verification notification if email is verified', function ()
 
     $this->withCompletedLogin($user)
         ->post(route('verification.send'))
-        ->assertRedirect(route('profile.edit'));
+        ->assertRedirect(route('home'));
 
     Notification::assertNothingSent();
 });

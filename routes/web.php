@@ -6,9 +6,7 @@ use App\Http\Controllers\Access\UserController;
 use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'welcome')->name('home');
-
-Route::get('dashboard', DashboardController::class)->middleware('auth')->name('dashboard');
+Route::get('/', DashboardController::class)->middleware('auth')->name('home');
 
 Route::middleware(['auth', 'can:manage-access'])
     ->prefix('access/groups')->name('access.groups.')->group(function () {

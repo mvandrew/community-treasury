@@ -2,10 +2,10 @@
 
 namespace App\Http\Responses;
 
+use App\Actions\Access\LoginDestination;
 use App\Actions\Access\SessionAccess;
 use Illuminate\Http\JsonResponse;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
-use Laravel\Fortify\Fortify;
 use Symfony\Component\HttpFoundation\Response;
 
 class LoginResponse implements LoginResponseContract
@@ -15,9 +15,9 @@ class LoginResponse implements LoginResponseContract
         $user = $request->user();
         app(SessionAccess::class)->complete($request, $user);
 
-        if ($user->must_change_password) {
-            $request->session()->forget('url.intended');
+        $request->session()->forget('url.intended');
 
+        if ($user->must_change_password) {
             return $request->wantsJson()
                 ? new JsonResponse(['redirect' => route('user-password.edit')])
                 : to_route('user-password.edit');
@@ -25,6 +25,6 @@ class LoginResponse implements LoginResponseContract
 
         return $request->wantsJson()
             ? new JsonResponse(['two_factor' => false], 200)
-            : redirect()->intended(Fortify::redirects('login'));
+            : LoginDestination::redirect($request);
     }
 }
