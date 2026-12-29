@@ -17,6 +17,14 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->profileRules($this->user()->id);
+        return [
+            'name' => $this->nameRules(),
+            'email' => ['missing'],
+            'groups' => ['missing'],
+            'group_ids' => ['missing'],
+            'is_enabled' => ['missing'],
+            'timezone' => ['missing'],
+            'two_factor_method' => ['missing'],
+        ];
     }
 }

@@ -6,13 +6,15 @@ import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 
-const appName =
-    typeof document === 'undefined'
-        ? ''
-        : document.documentElement.dataset.appName;
-
 createInertiaApp({
-    title: (title) => [title, appName].filter(Boolean).join(' — '),
+    title: (title, page) => {
+        // Inertia вставляет результат в HTML заголовка.
+        const name = String(page.props.name ?? '')
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;');
+
+        return [title, name].filter(Boolean).join(' — ');
+    },
     layout: (name) => {
         switch (true) {
             case name === 'welcome':

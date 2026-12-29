@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { UserRound, UsersRound } from 'lucide-react';
+import { Settings, UserRound, UsersRound } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -15,6 +15,7 @@ import {
 import { pageTitles } from '@/lib/interface-labels';
 import { index as groups } from '@/routes/access/groups';
 import { index as users } from '@/routes/access/users';
+import { edit as community } from '@/routes/community';
 import type { NavItem } from '@/types';
 
 export function AppSidebar() {
@@ -26,6 +27,11 @@ export function AppSidebar() {
                   title: pageTitles.userGroups,
                   href: groups(),
                   icon: UsersRound,
+              },
+              {
+                  title: pageTitles.community,
+                  href: community(),
+                  icon: Settings,
               },
           ]
         : [];

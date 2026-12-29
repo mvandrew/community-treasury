@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Actions\Access\SectionAccess;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -41,7 +42,9 @@ class HandleInertiaRequests extends Middleware
 
         return [
             ...parent::share($request),
-            'name' => config('app.name'),
+            'name' => $user instanceof User
+                ? DB::table('community_settings')->where('id', 1)->value('community_name') ?? config('app.name')
+                : config('app.name'),
             'auth' => [
                 'access' => fn () => $user instanceof User ? app(SectionAccess::class)->forUser($user) : null,
                 'user' => $user?->only(['id', 'name', 'email', 'email_verified_at', 'created_at', 'updated_at']),

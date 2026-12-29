@@ -69,6 +69,8 @@ return [
 
     'timezone' => 'UTC',
 
+    'accounting_timezone' => env('ACCOUNTING_TIMEZONE', 'Europe/Moscow'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

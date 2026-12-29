@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Access\CommunityController;
 use App\Http\Controllers\Access\GroupController;
 use App\Http\Controllers\Access\UserController;
 use App\Http\Controllers\DashboardController;
@@ -24,5 +25,10 @@ Route::middleware(['auth', 'can:manage-access'])
         Route::get('/{user}/edit', [UserController::class, 'edit'])->whereNumber('user')->name('edit');
         Route::patch('/{user}', [UserController::class, 'update'])->whereNumber('user')->name('update');
     });
+
+Route::middleware(['auth', 'can:manage-access'])->group(function () {
+    Route::get('access/community', [CommunityController::class, 'edit'])->name('community.edit');
+    Route::patch('access/community', [CommunityController::class, 'update'])->name('community.update');
+});
 
 require __DIR__.'/settings.php';

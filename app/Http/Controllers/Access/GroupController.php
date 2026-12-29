@@ -3,12 +3,10 @@
 namespace App\Http\Controllers\Access;
 
 use App\Actions\Access\SectionAccess;
-use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -80,10 +78,7 @@ final class GroupController
     {
         try {
             return DB::transaction(function () use ($request, $group): int {
-                DB::table('access_groups')->where('system_code', 'superadmin')->lockForUpdate()->first();
-                $current = User::query()->lockForUpdate()->findOrFail($request->user()->id);
-                abort_unless($current->access_version === $request->user()->access_version, 403);
-                Gate::forUser($current)->authorize('manage-access');
+                app(SectionAccess::class)->lockAdministrator($request->user());
 
                 $groups = DB::table('access_groups');
                 if ($group !== null) {

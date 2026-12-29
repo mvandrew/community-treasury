@@ -4,6 +4,7 @@ namespace App\Actions\Access;
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 final class SectionAccess
 {
@@ -47,6 +48,15 @@ final class SectionAccess
         }
 
         return ['superadmin' => false, 'sections' => $sections];
+    }
+
+    /** Вызывать в транзакции до изменения групп или настроек сообщества. */
+    public function lockAdministrator(User $actor): void
+    {
+        DB::table('access_groups')->where('system_code', 'superadmin')->lockForUpdate()->first();
+        $current = User::query()->lockForUpdate()->findOrFail($actor->id);
+        abort_unless($current->access_version === $actor->access_version, 403);
+        Gate::forUser($current)->authorize('manage-access');
     }
 
     public function allows(User $user, string $section, int $level): bool

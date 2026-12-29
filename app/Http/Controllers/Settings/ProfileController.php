@@ -2,10 +2,9 @@
 
 namespace App\Http\Controllers\Settings;
 
-use App\Actions\Access\SessionAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -13,41 +12,22 @@ use Inertia\Response;
 
 class ProfileController extends Controller
 {
-    /**
-     * Show the user's profile settings page.
-     */
     public function edit(Request $request): Response
     {
+        /** @var User $user */
+        $user = $request->user();
+        $method = $user->getAttribute('two_factor_method');
+
         return Inertia::render('settings/profile', [
-            'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
-            'status' => $request->session()->get('status'),
+            'twoFactorMethod' => $user->two_factor_confirmed_at === null
+                ? null
+                : ($method ?? ($user->hasEnabledTwoFactorAuthentication() ? 'totp' : null)),
         ]);
     }
 
-    /**
-     * Update the user's profile information.
-     */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $user = $request->user();
-        $user->fill($request->validated());
-        $changedEmail = $user->isDirty('email');
-
-        if ($changedEmail) {
-            $user->email_verified_at = null;
-        }
-
-        $user->save();
-
-        if ($changedEmail) {
-            $access = app(SessionAccess::class);
-            $access->revoke($user->id);
-            $access->guard()->logoutCurrentDevice();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-
-            return to_route('login');
-        }
+        $request->user()->update($request->validated());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Профиль обновлён.']);
 
