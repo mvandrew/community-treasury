@@ -69,7 +69,8 @@ class FortifyServiceProvider extends ServiceProvider
         $access = app(SessionAccess::class);
         $provider = $access->guard()->getProvider();
         $credentials = $request->only(Fortify::username(), 'password');
-        $user = User::query()->where('email', $credentials[Fortify::username()])->lockForUpdate()->first();
+        $email = Str::lower(trim($credentials[Fortify::username()]));
+        $user = User::query()->where('email', $email)->lockForUpdate()->first();
 
         if ($user === null || ! $access->canSignIn($user) || ! $provider->validateCredentials($user, $credentials)) {
             return null;
@@ -113,7 +114,7 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            $throttleKey = Str::transliterate(Str::lower(trim($request->string(Fortify::username())->toString())).'|'.$request->ip());
 
             return Limit::perMinute(5)->by($throttleKey);
         });

@@ -55,7 +55,7 @@ final class SectionAccess
     {
         DB::table('access_groups')->where('system_code', 'superadmin')->lockForUpdate()->first();
         $current = User::query()->lockForUpdate()->findOrFail($actor->id);
-        abort_unless($current->access_version === $actor->access_version, 403);
+        abort_unless($current->access_version === $actor->access_version && ! $current->must_change_password, 403);
         Gate::forUser($current)->authorize('manage-access');
     }
 

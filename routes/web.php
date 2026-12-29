@@ -22,6 +22,9 @@ Route::middleware(['auth', 'can:manage-access'])
 Route::middleware(['auth', 'can:manage-access'])
     ->prefix('access/users')->name('access.users.')->group(function () {
         Route::get('/', [UserController::class, 'index'])->name('index');
+        Route::get('/create', [UserController::class, 'create'])->name('create');
+        Route::post('/', [UserController::class, 'store'])->name('store');
+        Route::put('/{user}/password', [UserController::class, 'password'])->whereNumber('user')->name('password');
         Route::get('/{user}/edit', [UserController::class, 'edit'])->whereNumber('user')->name('edit');
         Route::patch('/{user}', [UserController::class, 'update'])->whereNumber('user')->name('update');
     });

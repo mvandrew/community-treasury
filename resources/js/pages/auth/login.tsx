@@ -33,6 +33,12 @@ export default function Login({ status }: Props) {
                                 <Input
                                     id="email"
                                     type="email"
+                                    onBlur={(event) => {
+                                        event.currentTarget.value =
+                                            event.currentTarget.value
+                                                .trim()
+                                                .toLowerCase();
+                                    }}
                                     name="email"
                                     required
                                     autoFocus

@@ -31,7 +31,7 @@ final class CheckSessionAccess
                 $session->regenerateToken();
             } elseif ($request->routeIs('logout')) {
                 $this->access->forgetSessionChallenges($request, $user);
-            } elseif ($user->must_change_password && ! $request->routeIs('user-password.update')) {
+            } elseif ($user->must_change_password && ! $request->routeIs('user-password.edit', 'user-password.update')) {
                 abort(403, 'Сначала необходимо сменить пароль.');
             } elseif ($request->routeIs('profile.update', 'user-password.update', 'two-factor.enable', 'two-factor.confirm', 'two-factor.disable')) {
                 return DB::transaction(function () use ($request, $next, $guard, $session, $user): Response {

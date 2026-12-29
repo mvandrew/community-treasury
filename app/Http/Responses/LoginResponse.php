@@ -12,7 +12,16 @@ class LoginResponse implements LoginResponseContract
 {
     public function toResponse($request): Response
     {
-        app(SessionAccess::class)->complete($request, $request->user());
+        $user = $request->user();
+        app(SessionAccess::class)->complete($request, $user);
+
+        if ($user->must_change_password) {
+            $request->session()->forget('url.intended');
+
+            return $request->wantsJson()
+                ? new JsonResponse(['redirect' => route('user-password.edit')])
+                : to_route('user-password.edit');
+        }
 
         return $request->wantsJson()
             ? new JsonResponse(['two_factor' => false], 200)
