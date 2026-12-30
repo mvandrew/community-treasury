@@ -31,7 +31,7 @@ jobs:
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           version="${GITHUB_REF_NAME#v}"
-          make docker-verify VERSION="$version"
+          make docker-verify
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   publish:
@@ -54,4 +54,4 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - run: make docker-push
+      - run: make docker-release

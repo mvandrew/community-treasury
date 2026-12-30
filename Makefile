@@ -17,13 +17,8 @@ IMAGE           := $(DOCKER_REGISTRY)/$(DOCKER_USER)/$(IMAGE_NAME)
 # (QEMU/binfmt — идут в комплекте Docker Desktop). Override: make docker-build PLATFORM=...
 PLATFORM ?= linux/amd64
 
-# Тег коммита для проверенного образа.
-GIT_SHA := $(shell git rev-parse --short=7 HEAD 2>/dev/null)
-GIT_REF := $(shell git rev-parse HEAD 2>/dev/null)
-SHA_TAG := sha-$(GIT_SHA)
-
-# Тег версии без префикса v.
-VERSION ?=
+# Коммит сохраняется в метаданных образа и сводке выпуска.
+GIT_REF = $(shell git rev-parse HEAD 2>/dev/null)
 
 # Default target
 .DEFAULT_GOAL := help
@@ -66,10 +61,11 @@ help: ## Show this help
 	@echo ""
 	@echo "Docker Image (GHCR, prod):"
 	@echo "  make docker-login    Login to GHCR (needs GHCR_PAT env var)"
-	@echo "  make docker-build    Build the release candidate locally (linux/amd64)"
+	@echo "  make docker-build    Build $(IMAGE):latest locally (linux/amd64)"
 	@echo "  make docker-verify   Run checks, build and test the local image"
-	@echo "  make docker-push     Publish the verified image from a protected release tag"
-	@echo "                       Optional: VERSION=1.2.3, BUILD_FLAGS=--no-cache"
+	@echo "  make docker-push     Push the existing local $(IMAGE):latest"
+	@echo "  make docker-release  Publish the verified image in GitHub Actions only"
+	@echo "                       Optional build flags: BUILD_FLAGS=--no-cache"
 	@echo ""
 	@echo "Queue Management:"
 	@echo "  make queue-work q=.. Start worker for specific queue (default: default)"
@@ -413,37 +409,35 @@ docker-login: ## Login to GHCR (usage: GHCR_PAT=<token> make docker-login)
 .PHONY: docker-checks docker-verify docker-smoke
 
 docker-checks: ## Build assets and run tests, PHPStan and TypeScript with disposable MariaDB
-	docker buildx build $(BUILD_FLAGS) --platform $(PLATFORM) --target checks --load --tag $(IMAGE):checks-$(SHA_TAG) .
-	python3 scripts/check-image.py $(IMAGE):checks-$(SHA_TAG) --checks
+	docker buildx build $(BUILD_FLAGS) --platform $(PLATFORM) --target checks --load --tag $(IMAGE):checks .
+	python3 scripts/check-image.py $(IMAGE):checks --checks
 
 docker-build: ## Build the local release candidate without publishing
-	@test -n "$(GIT_SHA)"
+	@test -n "$(GIT_REF)"
 	docker buildx build $(BUILD_FLAGS) --platform $(PLATFORM) --file Dockerfile \
-		--tag $(IMAGE):$(SHA_TAG) \
-		$(if $(VERSION),--tag $(IMAGE):$(VERSION),) \
+		--tag $(IMAGE):latest \
 		--label org.opencontainers.image.revision=$(GIT_REF) \
 		--label org.opencontainers.image.source=https://github.com/$(DOCKER_USER)/community-treasury \
 		--load .
 
 docker-smoke: ## Check the built image with temporary data
-	python3 scripts/check-image.py $(IMAGE):$(SHA_TAG)
+	python3 scripts/check-image.py $(IMAGE):latest
 
 docker-verify: ## Verify the release without registry access
 	$(MAKE) docker-checks
 	$(MAKE) docker-build
 	$(MAKE) docker-smoke
 
-docker-push: ## Publish the image ID passed by the verification job
+docker-push: ## Push the existing local image
+	docker push $(IMAGE):latest
+
+docker-release: ## Publish the image ID passed by the verification job
 	@test "$$GITHUB_ACTIONS" = true && test "$$GITHUB_EVENT_NAME" = push && \
 		test "$$GITHUB_REF_TYPE" = tag && test "$$GITHUB_REF_PROTECTED" = true && \
 		test "$$GITHUB_REF_NAME" = "v$$VERSION" && test "$$GITHUB_SHA" = "$(GIT_REF)"
 	@printf '%s\n' "$$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$$'
-	@test -n "$$VERIFIED_IMAGE" && test "$$VERIFIED_IMAGE" = "$$(docker image inspect --format '{{.Id}}' $(IMAGE):$(SHA_TAG))"
-	@test "$$VERIFIED_IMAGE" = "$$(docker image inspect --format '{{.Id}}' $(IMAGE):$(VERSION))"
+	@test -n "$$VERIFIED_IMAGE" && test "$$VERIFIED_IMAGE" = "$$(docker image inspect --format '{{.Id}}' $(IMAGE):latest)"
 	@test -n "$$GITHUB_STEP_SUMMARY"
-	docker push $(IMAGE):$(SHA_TAG)
-	docker push $(IMAGE):$(VERSION)
+	$(MAKE) docker-push
 	@digest=$$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$$VERIFIED_IMAGE" | grep -F '$(IMAGE)@sha256:' | head -1); \
 		test -n "$$digest" && printf '%s %s %s\n' "$(GIT_REF)" "$(VERSION)" "$$digest" >> "$$GITHUB_STEP_SUMMARY"
-
-docker-release: docker-push
